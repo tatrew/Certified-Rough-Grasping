@@ -12,9 +12,9 @@ Bridges three companion works by the author into certified robotic manipulation 
 - [*Spiral-Wave Rigidity Prototype*](https://github.com/tatrew/Spiral-Wave-Rigidity-Prototype) (exact 3-cosine Walsh–Hadamard invariant $\widetilde{\mathcal{P}}_\alpha(\theta)$, $|\widetilde{\mathcal{P}}_\alpha| \le 16$, and unconditional zero-bias noise theorem for 2.5D height-map perception).
 
 - **Lean 4 Project:** [`grasp_lean/`](grasp_lean/) — **10,654 lines** (`10,285` across 11 library modules + `GraspCert.lean`, `Main.lean`, `AuditAxioms.lean`), **141 audited theorems**, **0 `sorry`**, **0 custom axioms**, **0 `native_decide`**, **0 `unsafe`/`implemented_by`/`extern`**, plus standalone CLI binary `grasp_cert_cli` (**24/24** exact-rational self-test certificates).
-- **Python Toolkit:** [`rough_grasp/`](rough_grasp/) + [`tests/`](tests/) — **8,081 lines**, exact `fractions.Fraction` 1-to-1 mirrors of all **17** Lean rational verifiers, 2D/3D rigid ball-drop & V-groove simulators, 2D/3D rigid-projection sandwich caging escape simulator, micro-knurled shaft IVT/Banach solvers, multiscale 4-jaw Banach cascade solver, Gale–Hex continuous plane-crossing solver, arbitrary-aspect rectangular SDF offset solver + coarse-to-fine macro/micro synthesizer, unbiased 2.5D $S_\alpha$ preselector, `.lean` proof export (`by decide +kernel`), CLI (`benchmarks`, `verify`, `synthesize`, `simulate`), and `pytest` suite (**16** unit & end-to-end tests).
-- **Verification Figures:** [`results/`](results/) — **9 Matplotlib plots**: 4 benchmark figures + 5 physical simulation figures (`Sim 1`–`Sim 10`, `10/10 PASS`).
-- **Manuscript (`paper/`):** [`certified_rough_grasping.tex`](paper/certified_rough_grasping.tex) & compiled 20-page PDF [`certified_rough_grasping.pdf`](paper/certified_rough_grasping.pdf) (built cleanly via `tectonic`, `0` warnings, `0` overfull boxes; includes all proofs/statements for `BM1`–`BM10`, 6 embedded figures, 23 references, and 1-to-1 Lean 4 traceability table covering all 141 audited theorems).
+- **Python Toolkit:** [`rough_grasp/`](rough_grasp/) + [`tests/`](tests/) (+ [`examples/`](examples/)) — **11,849 lines** (`10,992` across 13 `rough_grasp` modules + `857` across 2 test files; `12,023` including `examples/generate_sample_scans.py`), exact `fractions.Fraction` 1-to-1 mirrors of all **17** Lean rational verifiers (plus `verifyFormClosureICR`), 2D/3D rigid ball-drop & V-groove simulators, 2D/3D rigid-projection sandwich caging escape simulator, micro-knurled shaft IVT/Banach solvers, multiscale 4-jaw Banach cascade solver, Gale–Hex continuous plane-crossing solver, arbitrary-aspect rectangular SDF offset solver + coarse-to-fine macro/micro synthesizer, unbiased 2.5D $S_\alpha$ preselector, 3D/2.5D scan ingestion & planning (`scan_io.py`, `scan_planner.py`), optional MuJoCo 4.1.0 dynamic rollout & MJCF bridge (`mujoco_bridge.py`), `.lean` proof export (`by decide +kernel`), CLI (`benchmarks`, `verify`, `synthesize`, `simulate`, `scan`), and `pytest` suite (**24** unit & end-to-end tests: 16 core + 8 scan/MuJoCo).
+- **Verification Figures & Scan Artifacts:** [`results/`](results/) — **12 Matplotlib plots** (4 benchmark figures + 5 physical simulation figures for `Sim 1`–`Sim 10`, `10/10 PASS` + 3 real-scan verification plots `scan_meso3d.png`, `scan_cage3d.png`, `scan_depth25d.png`), plus exported sample scan JSON reports, MJCF `.xml` scenes, and `.stl` meshes.
+- **Manuscript (`paper/`):** [`certified_rough_grasping.tex`](paper/certified_rough_grasping.tex) & compiled 23-page PDF [`certified_rough_grasping.pdf`](paper/certified_rough_grasping.pdf) (built cleanly via `tectonic`, `0` LaTeX warnings, `0` overfull boxes; includes proofs/statements for `BM1`–`BM10`, `Sim 1`–`Sim 10`, real 3D/2.5D scan & MuJoCo 4.1.0 validation, 7 embedded figures, 23 references, and 1-to-1 Lean 4 traceability table covering all 141 audited theorems).
 
 ---
 
@@ -23,7 +23,7 @@ Bridges three companion works by the author into certified robotic manipulation 
 | Regime | Amplitude $\eta$ ($R \approx 1$) | Benchmarks | Primary Mathematical Mechanism | Friction $\mu$ | Surface Smoothness |
 | :--- | :---: | :--- | :--- | :---: | :--- |
 | **Micro-rough** | $10^{-10} \text{–} 3\times 10^{-6}$ | `BM1`, `BM3b`, `BM4b-rough` | Curved supporting shell $[R_0-\eta, R_0+\eta+\beta]$ + uniform Neumann ICR | $0$ / $\ge 0.5$ | Arbitrary $C^0$ (fractal) |
-| **Micro-knurled & Warped Chuck** | $10^{-5} \text{–} 5\times 10^{-3}$ | `BM2`, `BM5a`, `BM5b`, `BM5c` | Walsh–Hadamard flank locking + transverse 4-jaw Banach picket-fence | $0$ / $\ge 0.5$ | $C^1$ / piecewise-$C^1$ / multiscale |
+| **Micro-knurled & Warped Chuck** | $5\times 10^{-9} \text{–} 5\times 10^{-3}$ | `BM2`, `BM5a`, `BM5b`, `BM5c` | Walsh–Hadamard flank locking + transverse 4-jaw Banach picket-fence | $0$ / $\ge 0.5$ | $C^1$ / piecewise-$C^1$ / multiscale |
 | **Meso-rough (Flat + Cone-Shrinking)** | $4\times 10^{-5} \text{–} 0.0125$ | `BM6a`, `BM6a-spike`, `BM6b-flat`, `BM6b-coulomb` | Flat half-space filter ($R_0 \to \infty$), zero-trig friction-cone shrinking $\mu_{\min}\to\mu_{\mathrm{eff}}$, componentwise Neumann (`×1.25e8` over `BM4b-rough`) | $0$ / $\ge 1.0$ | Arbitrary $C^0$ |
 | **Macro-rough Interlocking** | $0.15$ | `BM7` | 2-point V-groove valley seating ($\mu_{\mathrm{geom}} = \tan\gamma = 5/12$, un-merged flank points) | **$0$** | Piecewise / jagged flanks |
 | **Macro-rough Sandwich Caging** | $0.05 \text{–} 0.25$ | `BM8a`, `BM8b`, `BM8b-sym`, `BM8c`, `BM8c-wide` | Inner core $B_{r_{\mathrm{in}}}(0)\subseteq \Omega$ + polytope exit blocking (2D quad & 3D tetrahedron, zero normals!) | **$0$** | Arbitrary set $\Omega$ |
@@ -107,17 +107,22 @@ Support files: [`GraspCert.lean`](grasp_lean/GraspCert.lean) (11 lines), [`Main.
 
 | File | Lines | Purpose |
 | :--- | ---: | :--- |
-| [`rough_grasp/__init__.py`](rough_grasp/__init__.py) | 225 | Public package exports |
+| [`rough_grasp/__init__.py`](rough_grasp/__init__.py) | 281 | Public package exports |
 | [`rough_grasp/__main__.py`](rough_grasp/__main__.py) | 7 | `python3 -m rough_grasp` entry point |
-| [`rough_grasp/core.py`](rough_grasp/core.py) | 828 | Exact `Fraction` wrenches, Gauss–Jordan inverse/determinant, 1-to-1 mirrors of Lean verifiers 1–11 |
+| [`rough_grasp/core.py`](rough_grasp/core.py) | 828 | Exact `Fraction` wrenches, Gauss–Jordan inverse/determinant, 1-to-1 mirrors of Lean verifiers 1–11 (plus `verifyFormClosureICR`) |
 | [`rough_grasp/finite_tip.py`](rough_grasp/finite_tip.py) | 332 | `tip_normal_bound`, integer-`isqrt` rational witnesses, Super-Weierstrass evaluator & tail bound, 2D/3D ball-drop simulators |
 | [`rough_grasp/picket_fence.py`](rough_grasp/picket_fence.py) | 660 | Micro-knurled circle geometry, Walsh–Hadamard `wh_wrench`/`wh_inv`, IVT/Banach equilibrium & 4-jaw contraction solvers, multiscale cascade |
 | [`rough_grasp/macro_rough.py`](rough_grasp/macro_rough.py) | 999 | Exact `Fraction` mirrors of verifiers 12–17 (`componentwise`, `flat_rough_2d`, `meso_rough_coulomb_2d/3d`, `caging_2d/3d`), V-groove solver, Gale–Hex `solve_plane_crossing_2d`, arbitrary-aspect rectangular SDF chuck & crevice sagitta, coarse-to-fine synthesizer, unbiased 2.5D $S_\alpha$ preselector (`walsh_hadamard_p_tilde`, `rigidity_map_25d`, `propose_grasps_25d`) |
-| [`rough_grasp/synthesizer.py`](rough_grasp/synthesizer.py) | 532 | Stereographic exact-unit rationalizer, 2D/3D grasp synthesis with original-input coverage checks, `.lean` proof exporter (`by decide +kernel`), `lake env lean` wrapper |
+| [`rough_grasp/synthesizer.py`](rough_grasp/synthesizer.py) | 802 | 2D/3D stereographic exact-unit rationalizers, grasp synthesis with original-input coverage checks, `.lean` proof exporter (`by decide +kernel`, incl. scan certificates), `lake env lean` wrapper |
+| [`rough_grasp/scan_io.py`](rough_grasp/scan_io.py) | 879 | Loaders/writers for `.ply` (ASCII/binary), `.obj`, `.stl` (ASCII/binary), `.xyz`/`.pts`/`.csv`/`.npy`, and 16-bit depth/height images (`.png`/`.tif`, `realsense-d435` & `gelsight-mini` presets) |
+| [`rough_grasp/scan_planner.py`](rough_grasp/scan_planner.py) | 1,592 | End-to-end certified 4-finger planner on real 3D/2.5D scans (`meso3d`, `cage3d`, `depth25d`) with exact-rational witnesses, conservative noise inflation, and diagnostic plots |
+| [`rough_grasp/mujoco_bridge.py`](rough_grasp/mujoco_bridge.py) | 525 | MJCF `.xml` scene exporter and optional MuJoCo 6-DOF dynamic disturbance-wrench rollout verifier |
 | [`rough_grasp/benchmarks.py`](rough_grasp/benchmarks.py) | 713 | Exact rational BM1–BM5c benchmark runner, certified 3-level BM5b cascade, adversarial Monte Carlo validator, 4 benchmark Matplotlib plots |
 | [`rough_grasp/simulations.py`](rough_grasp/simulations.py) | 2,688 | Full 10-simulation physical validation suite (`Sim 1`–`Sim 10`): dynamics, failure boundaries, rigid-projection caging escape, deep-crevice SDF bridging, Cauchy/skewed zero-bias MC, monotone height-warp invariance, and 5 publication plots |
-| [`rough_grasp/cli.py`](rough_grasp/cli.py) | 468 | CLI subcommands: `benchmarks`, `verify` (all 17 exact-rational kinds), `synthesize`, `simulate` |
-| [`tests/test_rough_grasp.py`](tests/test_rough_grasp.py) | 629 | 16 unit & integration tests including negative/boundary rejections, all new `macro_rough` verifiers/solvers, full `Sim 1`–`Sim 10` suite, and end-to-end `Python → .lean → lake env lean` kernel verification |
+| [`rough_grasp/cli.py`](rough_grasp/cli.py) | 686 | CLI subcommands: `benchmarks`, `verify` (all 18 exact-rational kinds), `synthesize`, `simulate`, `scan` |
+| [`tests/test_rough_grasp.py`](tests/test_rough_grasp.py) | 629 | 16 core unit & integration tests including negative/boundary rejections, all `macro_rough` verifiers/solvers, full `Sim 1`–`Sim 10` suite, and live `Python → .lean → lake env lean` kernel verification |
+| [`tests/test_scan_mujoco.py`](tests/test_scan_mujoco.py) | 228 | 8 tests covering 3D stereographic unit rationalization, scan I/O round-trips, RealSense/GelSight depth loading, `meso3d`/`cage3d`/`depth25d` planning + negative rejections, live Lean 4 scan kernel checks, and MuJoCo dynamic rollouts |
+| [`examples/generate_sample_scans.py`](examples/generate_sample_scans.py) | 174 | Reproducible generator for sample scans under `examples/scans/` (`rough_stone_block.ply`, `rough_cobble_cage.obj`, `realsense_part_depth.png`) |
 
 ### Verification & Physical Simulation Plots (`results/`)
 
@@ -133,7 +138,7 @@ Support files: [`GraspCert.lean`](grasp_lean/GraspCert.lean) (11 lines), [`Main.
 | :---: | :---: |
 | ![Meso and Macro Caging](results/sim_meso_macro_caging.png) | ![SDF Crevices and 2.5D Perception](results/sim_sdf_topo_25d.png) |
 
-Additional dynamics & synthesis plots: [`sim_bm1_bm2_dynamics.png`](results/sim_bm1_bm2_dynamics.png), [`sim_bm4b_3d_coulomb.png`](results/sim_bm4b_3d_coulomb.png), [`sim_bm5_chuck_and_synthesis.png`](results/sim_bm5_chuck_and_synthesis.png).
+Additional dynamics, synthesis, and real-scan plots: [`sim_bm1_bm2_dynamics.png`](results/sim_bm1_bm2_dynamics.png), [`sim_bm4b_3d_coulomb.png`](results/sim_bm4b_3d_coulomb.png), [`sim_bm5_chuck_and_synthesis.png`](results/sim_bm5_chuck_and_synthesis.png), [`scan_meso3d.png`](results/scan_meso3d.png), [`scan_cage3d.png`](results/scan_cage3d.png), [`scan_depth25d.png`](results/scan_depth25d.png).
 
 ---
 
@@ -169,7 +174,7 @@ python3 -m rough_grasp benchmarks --mc 1000 --plots results/
 # Run all 10 physical & macro-roughness simulations (5 plots)
 python3 -m rough_grasp simulate --plots results/
 
-# Verify any JSON certificate (supports all 17 exact-rational kinds, incl.
+# Verify any JSON certificate (supports all 18 exact-rational kinds, incl.
 # componentwise_icr, flat_rough_icr_2d, meso_rough_coulomb_icr_2d/3d, caging_2d/3d)
 python3 -m rough_grasp verify cert.json
 

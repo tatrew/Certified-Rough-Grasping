@@ -26,7 +26,7 @@ Extends `Certified-Rough-Grasping` from micro/fractal roughness (`η ~ 10⁻¹�
    bisector `n_mid`, plus exact-moment form-closure (`benchmark7_vgroove_macro_locking`, `η = 0.15`).
 5. **Meso-Rough Benchmarks (BM6a, BM6a-spike, BM6b-flat, BM6b-coulomb, BM7)**:
    * **BM6a** (3D 4-finger Coulomb, `μ ≥ 1`, `μ_eff = 1/2`, `R_tip = 1/2`): **`η = 1/80 = 0.0125`**
-     (`1.25 × 10⁸ ×` larger than BM4b-rough!), `δ_p = 1/150`.
+     (`1.25 × 10⁸ ×` larger than BM4b-rough!), `δ_p = 1/100`.
    * **BM6a-spike** (worst-case isolated 3D spike): **`η = 1/25000 = 4 × 10⁻⁵`** with full lateral
      shift `√(4η R_tip) ≤ 1/110` (`4 × 10⁵ ×` larger than BM4b-rough!).
    * **BM6b-flat** (2D 4-finger frictionless, `μ = 0`): **`η = 1/5000 = 2 × 10⁻⁴`** (`70 ×` larger
@@ -1415,7 +1415,7 @@ Four circular fingertips of radius `R_tip = 1/4` seat into four deep V-grooves o
 Even with **zero physical friction (`μ = 0`)**, the 4 opposing groove flanks (from the 8 two-point
 contacts `(p_j^+, n_j^+), (p_j^-, n_j^-)` with exact flank offset `R_tip * (5/13) = 5/52` and exact
 `(5, 12, 13)` proximal normals `n_j = (p_j - c_j) / R_tip`!) yield strict `HasFormClosure` and
-`HasQualityQ1 ≥ 1 / 12` (using the exact un-merged flank contact points, zero moment error!). -/
+`HasQualityQ1 ≥ 1 / 8` (using the exact un-merged flank contact points, zero moment error!). -/
 def bm7_centersQ : Fin 4 → ℚ × ℚ :=
   ![ (11 / 10, 0), (0, 11 / 10), (-11 / 10, 0), (0, -11 / 10) ]
 
@@ -1430,7 +1430,7 @@ def bm7_flank_pQ : Fin 4 → ℚ × ℚ :=
   fun j => ((bm7_centersQ j).1 + (1 / 4) * (bm7_flank_nQ j).1,
             (bm7_centersQ j).2 + (1 / 4) * (bm7_flank_nQ j).2)
 
-/-- Exact rational inverse of `augWrenchMat(bm7_flank_pQ, bm7_flank_nQ)` (row-sum `C₀ = 5159 / 2618 < 2`). -/
+/-- Exact rational inverse of `augWrenchMat(bm7_flank_pQ, bm7_flank_nQ)` (row-sum `C₀ = 545 / 308 < 2`). -/
 def bm7_B0Q : Matrix (Fin 4) (Fin 4) ℚ :=
   !![ -78 / 119, -65 / 238,  13 / 22, 1 / 4;
       -65 / 238, -78 / 119, -13 / 22, 1 / 4;

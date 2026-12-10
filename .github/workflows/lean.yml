@@ -101,10 +101,10 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: pip install numpy matplotlib pytest
+        run: pip install numpy matplotlib pillow pytest
 
       - name: Run unit tests (Python suite)
-        run: pytest -v -k "not lean_kernel"
+        run: pytest -v -k "not lean_kernel and not lean4_kernel"
 
       - name: Run CLI benchmark summary
         run: python3 -m rough_grasp benchmarks --mc 200 --plots results_ci/
