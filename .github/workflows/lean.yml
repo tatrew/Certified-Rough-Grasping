@@ -1,0 +1,110 @@
+name: Lean 4 & Python Verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  lean-verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: grasp_lean
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install elan (Lean 4 toolchain manager)
+        run: |
+          curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Fetch Mathlib prebuilt cache
+        run: lake exe cache get
+
+      - name: Build GraspCert library
+        run: lake build GraspCert
+
+      - name: Check zero sorry, axiom, admit, native_decide, unsafe
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+          def strip_comments(src: str) -> str:
+              out, i, n, depth = [], 0, len(src), 0
+              while i < n:
+                  if depth == 0 and src[i:i+2] == "--":
+                      while i < n and src[i] != "\n":
+                          i += 1
+                  elif src[i:i+2] == "/-":
+                      depth += 1
+                      i += 2
+                  elif depth > 0 and src[i:i+2] == "-/":
+                      depth -= 1
+                      i += 2
+                  else:
+                      out.append(src[i] if depth == 0 else ("\n" if src[i] == "\n" else ""))
+                      i += 1
+              return "".join(out)
+          pat = re.compile(r"\b(sorry|axiom|admit|native_decide|unsafe|implemented_by|extern)\b")
+          bad = []
+          for p in sorted(pathlib.Path(".").rglob("*.lean")):
+              if ".lake" in p.parts:
+                  continue
+              clean = strip_comments(p.read_text(encoding="utf-8"))
+              for lineno, line in enumerate(clean.splitlines(), 1):
+                  if pat.search(line):
+                      bad.append(f"{p}:{lineno}: {line.strip()}")
+          if bad:
+              print("ERROR: Found forbidden token(s):\n" + "\n".join(bad))
+              sys.exit(1)
+          print("CLEAN: 0 forbidden tokens in executable/proof Lean code.")
+          PY
+
+      - name: Audit axioms across all 141 theorems
+        run: |
+          lake env lean AuditAxioms.lean | tee audit.out
+          python3 - <<'PY'
+          import pathlib, re
+          txt = pathlib.Path("audit.out").read_text(encoding="utf-8")
+          allowed = {"propext", "Classical.choice", "Quot.sound"}
+          entries = re.findall(
+              r"'(GraspCert\.[^']+)'\s+(?:(does not depend on any axioms)|depends on axioms:\s*\[([^\]]*)\])",
+              txt,
+              flags=re.S,
+          )
+          assert len(entries) == 141, f"Expected 141 audited theorems, found {len(entries)}"
+          for name, no_ax, ax_body in entries:
+              if no_ax:
+                  continue
+              used = {x.strip() for x in ax_body.split(",") if x.strip()}
+              bad = used - allowed
+              assert not bad, f"Disallowed axioms {bad} in {name}"
+          print(f"Verified {len(entries)}/141 theorems depend only on standard Lean axioms.")
+          PY
+
+      - name: Build and self-test grasp_cert_cli
+        run: |
+          lake build grasp_cert_cli
+          lake exe grasp_cert_cli --self-test
+
+  python-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install numpy matplotlib pytest
+
+      - name: Run unit tests (Python suite)
+        run: pytest -v -k "not lean_kernel"
+
+      - name: Run CLI benchmark summary
+        run: python3 -m rough_grasp benchmarks --mc 200 --plots results_ci/

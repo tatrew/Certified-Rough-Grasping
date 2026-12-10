@@ -1,0 +1,20 @@
+name = "grasp_lean"
+version = "0.2.0"
+keywords = ["math", "robotics", "formal-verification"]
+defaultTargets = ["GraspCert", "grasp_cert_cli"]
+
+[leanOptions]
+pp.unicode.fun = true
+autoImplicit = false
+relaxedAutoImplicit = false
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+
+[[lean_lib]]
+name = "GraspCert"
+
+[[lean_exe]]
+name = "grasp_cert_cli"
+root = "Main"

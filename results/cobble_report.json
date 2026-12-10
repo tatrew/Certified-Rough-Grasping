@@ -1,0 +1,314 @@
+{
+  "mode": "cage3d",
+  "status": "VALID",
+  "valid": true,
+  "message": "Certified frictionless (mu=0) 3D 4-sphere tetrahedral cage (verifyRegTetraCage3D): r_in = 48.42 mm, r_out = 52.07 mm, D = 109.72 mm, R_tip = 59.9 mm, margin = 0.3797 (normalized).",
+  "units": "meters",
+  "points_world_m": [
+    [
+      -0.049543000000000004,
+      0.003302866,
+      -0.003302866
+    ],
+    [
+      0.01582254,
+      -0.04746761,
+      0.003164507
+    ],
+    [
+      0.01343219,
+      0.02417794,
+      0.04029656
+    ],
+    [
+      0.02177223,
+      0.0266105,
+      -0.03628705
+    ]
+  ],
+  "points_world_mm": [
+    [
+      -49.543000000000006,
+      3.302866,
+      -3.302866
+    ],
+    [
+      15.82254,
+      -47.46761,
+      3.164507
+    ],
+    [
+      13.43219,
+      24.17794,
+      40.29656
+    ],
+    [
+      21.77223,
+      26.6105,
+      -36.28705
+    ]
+  ],
+  "normals_inward": [
+    [
+      0.9896570565982714,
+      -0.09346005962863682,
+      0.10883072902199283
+    ],
+    [
+      -0.24295341213393962,
+      0.9698169068244218,
+      -0.020707650035368414
+    ],
+    [
+      -0.28362246008437475,
+      -0.43302788908251455,
+      -0.8555963694479013
+    ],
+    [
+      -0.463081184379957,
+      -0.44332895811327044,
+      0.7674732904612769
+    ]
+  ],
+  "tip_centers_world_m": [
+    [
+      -0.10906509981278871,
+      0.010040384326938778,
+      -0.012086332971366178
+    ],
+    [
+      0.026173847330574637,
+      -0.10661971317556038,
+      0.002126294977830175
+    ],
+    [
+      0.03063595386435803,
+      0.04729691987002322,
+      0.09372820349589894
+    ],
+    [
+      0.05032571761785602,
+      0.04842712747859838,
+      -0.08435095250236292
+    ]
+  ],
+  "tip_centers_world_mm": [
+    [
+      -109.06509981278872,
+      10.040384326938778,
+      -12.08633297136618
+    ],
+    [
+      26.173847330574638,
+      -106.61971317556038,
+      2.1262949778301747
+    ],
+    [
+      30.63595386435803,
+      47.29691987002322,
+      93.72820349589894
+    ],
+    [
+      50.32571761785602,
+      48.42712747859838,
+      -84.35095250236292
+    ]
+  ],
+  "pregrasp_centers_world_m": [
+    [
+      -0.12194786759231399,
+      0.011256991874804785,
+      -0.01350302676435138
+    ],
+    [
+      0.02933647055333347,
+      -0.11924421366891477,
+      0.0023958548671743677
+    ],
+    [
+      0.034327982598921856,
+      0.0529338197434837,
+      0.10486584887225738
+    ],
+    [
+      0.05635383344005865,
+      0.05419812055062628,
+      -0.09434146397508034
+    ]
+  ],
+  "center_world_m": [
+    -0.00048239525000000214,
+    -0.00021382037500000147,
+    -0.0001456967499999976
+  ],
+  "scale_r_m": 0.05206962429513498,
+  "r_tip_m": 0.05988006793940522,
+  "mu_min": 0.0,
+  "mu_eff": 0.0,
+  "sensor_noise_m": 0.0,
+  "patch_eta_m": [
+    0.0016812831483861632,
+    0.0016812831483861632,
+    0.0016812831483861632,
+    0.0016812831483861632
+  ],
+  "patch_counts": [
+    1352,
+    1352,
+    1352,
+    1352
+  ],
+  "eta_cert_m": 0.0018224368503297235,
+  "delta_p_cert_m": null,
+  "spike_chord_m": null,
+  "spike_covered": true,
+  "q1_lower": null,
+  "min_tip_clearance_m": 0.059407802008972097,
+  "checks": {
+    "D_sq_pos": true,
+    "R_tip_pos": true,
+    "r_in_pos": true,
+    "tetra_face_blocked": true
+  },
+  "cert_payload_q": {
+    "verifier": "verifyRegTetraCage3D",
+    "D_sq_q": "111/25",
+    "R_tip_q": "23/20",
+    "r_in_q": "93/100",
+    "rotation_matrix": [
+      [
+        -0.6466643252045348,
+        -0.6114438965317305,
+        -0.4560280823610086
+      ],
+      [
+        -0.7589472924519872,
+        0.45595193837021564,
+        0.46487292583698736
+      ],
+      [
+        -0.0763168250621194,
+        0.6467180152821922,
+        -0.7589015423109251
+      ]
+    ]
+  },
+  "diagnostics": {
+    "r_in_m": 0.048424750594475534,
+    "r_out_m": 0.05206962429513498,
+    "D_cert_m": 0.1097175065229342,
+    "aspect_ratio_rin_rout": 0.9354217292271398,
+    "inscribed_source": "mesh_triangles",
+    "tetra_gap_margin_norm_sq": 0.3797333333333337,
+    "escape_radius_m": 0.06334543192583059
+  },
+  "mujoco": {
+    "mujoco_version": "4.1.0",
+    "mode": "cage3d",
+    "collision": "spheres",
+    "mu_sim": 0.0,
+    "mass_kg": 0.25,
+    "squeeze_force_n": 20.0,
+    "disturbance_force_n": 8.0,
+    "disturbance_torque_nm": 0.18745064746248594,
+    "gravity_mps2": 0.0,
+    "settled_active_fingers": 0,
+    "settled_disp_mm": 0.0,
+    "wrenches_held": 12,
+    "wrenches_tested": 12,
+    "disp_limit_mm": 98.746,
+    "rot_limit_deg": 360.0,
+    "max_disp_mm": 9.1554,
+    "max_rot_deg": 179.943,
+    "max_friction_ratio": 0.0,
+    "passed": true,
+    "xml_path": "/Users/elmirsilkhzyanov/aoko/Certified-Rough-Grasping/results/cobble_scene.xml",
+    "disturbances": [
+      {
+        "label": "+Fx",
+        "held": true,
+        "max_disp_mm": 9.1554,
+        "max_rot_deg": 13.442,
+        "max_friction_ratio": 0.0
+      },
+      {
+        "label": "-Fx",
+        "held": true,
+        "max_disp_mm": 5.2581,
+        "max_rot_deg": 17.172,
+        "max_friction_ratio": 0.0
+      },
+      {
+        "label": "+Fy",
+        "held": true,
+        "max_disp_mm": 6.405,
+        "max_rot_deg": 9.454,
+        "max_friction_ratio": 0.0
+      },
+      {
+        "label": "-Fy",
+        "held": true,
+        "max_disp_mm": 6.4265,
+        "max_rot_deg": 19.925,
+        "max_friction_ratio": 0.0
+      },
+      {
+        "label": "+Fz",
+        "held": true,
+        "max_disp_mm": 7.0954,
+        "max_rot_deg": 19.922,
+        "max_friction_ratio": 0.0
+      },
+      {
+        "label": "-Fz",
+        "held": true,
+        "max_disp_mm": 5.8612,
+        "max_rot_deg": 6.691,
+        "max_friction_ratio": 0.0
+      },
+      {
+        "label": "+Tx",
+        "held": true,
+        "max_disp_mm": 3.1131,
+        "max_rot_deg": 178.922,
+        "max_friction_ratio": 0.0
+      },
+      {
+        "label": "-Tx",
+        "held": true,
+        "max_disp_mm": 3.4245,
+        "max_rot_deg": 179.482,
+        "max_friction_ratio": 0.0
+      },
+      {
+        "label": "+Ty",
+        "held": true,
+        "max_disp_mm": 3.7076,
+        "max_rot_deg": 179.145,
+        "max_friction_ratio": 0.0
+      },
+      {
+        "label": "-Ty",
+        "held": true,
+        "max_disp_mm": 3.8247,
+        "max_rot_deg": 179.943,
+        "max_friction_ratio": 0.0
+      },
+      {
+        "label": "+Tz",
+        "held": true,
+        "max_disp_mm": 4.3222,
+        "max_rot_deg": 178.651,
+        "max_friction_ratio": 0.0
+      },
+      {
+        "label": "-Tz",
+        "held": true,
+        "max_disp_mm": 3.1497,
+        "max_rot_deg": 179.439,
+        "max_friction_ratio": 0.0
+      }
+    ],
+    "notes": ""
+  }
+}

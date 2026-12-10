@@ -1,0 +1,398 @@
+{
+  "mode": "depth25d",
+  "status": "VALID",
+  "valid": true,
+  "message": "Certified 2.5D 4-finger meso-rough Coulomb grasp (verifyMesoRoughCoulombICR2D, sensor=realsense-d435): Q1 >= 0.02733, mu_eff = 0.138, eta_cert = 2.261 mm, delta_p = 0.904 mm.",
+  "units": "meters",
+  "points_world_m": [
+    [
+      0.05023874099541132,
+      0.01076544449901671,
+      0.018899999999999993
+    ],
+    [
+      -0.01076544449901671,
+      0.04521486689587018,
+      0.018899999999999993
+    ],
+    [
+      -0.05023874099541132,
+      -0.01076544449901671,
+      0.018899999999999993
+    ],
+    [
+      0.01076544449901671,
+      -0.04521486689587018,
+      0.018899999999999993
+    ]
+  ],
+  "points_world_mm": [
+    [
+      50.23874099541132,
+      10.765444499016711,
+      18.89999999999999
+    ],
+    [
+      -10.765444499016711,
+      45.21486689587018,
+      18.89999999999999
+    ],
+    [
+      -50.23874099541132,
+      -10.765444499016711,
+      18.89999999999999
+    ],
+    [
+      10.765444499016711,
+      -45.21486689587018,
+      18.89999999999999
+    ]
+  ],
+  "normals_inward": [
+    [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.21951219512195122,
+      -0.975609756097561,
+      0.0
+    ],
+    [
+      0.9230769230769231,
+      0.38461538461538464,
+      0.0
+    ],
+    [
+      -0.21951219512195122,
+      0.975609756097561,
+      0.0
+    ]
+  ],
+  "tip_centers_world_m": [
+    [
+      0.07930544114275644,
+      0.01076544449901671,
+      0.018899999999999993
+    ],
+    [
+      -0.01714593965331198,
+      0.07357262313718249,
+      0.018899999999999993
+    ],
+    [
+      -0.0770695411314222,
+      -0.021944944555687913,
+      0.018899999999999993
+    ],
+    [
+      0.01714593965331198,
+      -0.07357262313718249,
+      0.018899999999999993
+    ]
+  ],
+  "tip_centers_world_mm": [
+    [
+      79.30544114275644,
+      10.765444499016711,
+      18.89999999999999
+    ],
+    [
+      -17.14593965331198,
+      73.57262313718249,
+      18.89999999999999
+    ],
+    [
+      -77.0695411314222,
+      -21.944944555687915,
+      18.89999999999999
+    ],
+    [
+      17.14593965331198,
+      -73.57262313718249,
+      18.89999999999999
+    ]
+  ],
+  "pregrasp_centers_world_m": [
+    [
+      0.0954536078912815,
+      0.01076544449901671,
+      0.018899999999999993
+    ],
+    [
+      -0.02069065918347602,
+      0.08932693216013378,
+      0.018899999999999993
+    ],
+    [
+      -0.0919755412069838,
+      -0.02815577792050525,
+      0.018899999999999993
+    ],
+    [
+      0.02069065918347602,
+      -0.08932693216013378,
+      0.018899999999999993
+    ]
+  ],
+  "center_world_m": [
+    0.0,
+    0.0,
+    0.018899999999999993
+  ],
+  "scale_r_m": 0.06459266699410027,
+  "r_tip_m": 0.02906670014734512,
+  "mu_min": 0.85,
+  "mu_eff": 0.138,
+  "sensor_noise_m": 0.0,
+  "patch_eta_m": [
+    0.0008398910215482711,
+    0.002235152642235326,
+    0.0022016170703991695,
+    0.002235152642235326
+  ],
+  "patch_counts": [
+    5,
+    7,
+    7,
+    7
+  ],
+  "eta_cert_m": 0.0022607433447935097,
+  "delta_p_cert_m": 0.0009042973379174038,
+  "spike_chord_m": 0.016212630744357193,
+  "spike_covered": false,
+  "q1_lower": 0.027333333333333334,
+  "min_tip_clearance_m": 0.046636410614866904,
+  "checks": {
+    "mu_min_nonneg": true,
+    "mu_eff_nonneg": true,
+    "R_tip_pos": true,
+    "eta_range": true,
+    "s_alpha_nonneg": true,
+    "dp_nonneg": true,
+    "s_ray_unit": true,
+    "n0_unit": true,
+    "sin_witness": true,
+    "cone_angle": true,
+    "cone_shrink": true,
+    "C0_pos": true,
+    "theta_range": true,
+    "delta_b_nonneg": true,
+    "lam_eff_pos": true,
+    "delta_nonneg": true,
+    "exact_inverse": true,
+    "B0_row_sum": true,
+    "theta_bound": true,
+    "delta_b_bound": true,
+    "bary_margin": true
+  },
+  "cert_payload_q": {
+    "verifier": "verifyMesoRoughCoulombICR2D",
+    "p0_q": [
+      [
+        "7/9",
+        "1/6"
+      ],
+      [
+        "-1/6",
+        "7/10"
+      ],
+      [
+        "-7/9",
+        "-1/6"
+      ],
+      [
+        "1/6",
+        "-7/10"
+      ]
+    ],
+    "n0_q": [
+      [
+        "-1",
+        "0"
+      ],
+      [
+        "9/41",
+        "-40/41"
+      ],
+      [
+        "12/13",
+        "5/13"
+      ],
+      [
+        "-9/41",
+        "40/41"
+      ]
+    ],
+    "idx": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "s_q": [
+      "1",
+      "-1",
+      "1",
+      "-1"
+    ],
+    "B0_q": [
+      [
+        "-275038773800/312222256511",
+        "-23207772000/312222256511",
+        "-694869435000/312222256511",
+        "75209729985/312222256511"
+      ],
+      [
+        "147250423750/312222256511",
+        "-142770107750/312222256511",
+        "584080875000/312222256511",
+        "185785367261/624444513022"
+      ],
+      [
+        "37210594500/312222256511",
+        "3139830000/312222256511",
+        "-769775328000/312222256511",
+        "83317227168/312222256511"
+      ],
+      [
+        "90577755550/312222256511",
+        "162838049750/312222256511",
+        "880563888000/312222256511",
+        "121605231455/624444513022"
+      ]
+    ],
+    "C0_q": "39/10",
+    "theta_q": "9/50",
+    "delta_b_q": "9/200",
+    "lam_eff_q": "13/100",
+    "mu_min_q": "17/20",
+    "mu_eff_q": "69/500",
+    "R_tip_q": "9/20",
+    "eta_q": "7/200",
+    "s_alpha_q": "67/125",
+    "delta_p_q": "7/500",
+    "max_den_used": 10
+  },
+  "diagnostics": {
+    "sensor": "realsense-d435",
+    "z_grasp_height_m": 0.018899999999999993,
+    "z_camera_depth_m": 0.43210000000000004,
+    "s_alpha_score": 0.0,
+    "n_s_alpha_proposals": 0,
+    "contour_points": 84,
+    "symmetric_quad_cage_2d_valid": false,
+    "pixel_pitch_m": 0.004704652378463098
+  },
+  "lean_kernel_passed": true,
+  "mujoco": {
+    "mujoco_version": "4.1.0",
+    "mode": "depth25d",
+    "collision": "spheres",
+    "mu_sim": 0.85,
+    "mass_kg": 0.25,
+    "squeeze_force_n": 20.0,
+    "disturbance_force_n": 1.0933333333333333,
+    "disturbance_torque_nm": 0.031779592161097325,
+    "gravity_mps2": 0.0,
+    "settled_active_fingers": 4,
+    "settled_disp_mm": 1.2313,
+    "wrenches_held": 12,
+    "wrenches_tested": 12,
+    "disp_limit_mm": 16.148,
+    "rot_limit_deg": 25.0,
+    "max_disp_mm": 0.4802,
+    "max_rot_deg": 0.486,
+    "max_friction_ratio": 0.41095,
+    "passed": true,
+    "xml_path": "/Users/elmirsilkhzyanov/aoko/Certified-Rough-Grasping/results/depth_scene.xml",
+    "disturbances": [
+      {
+        "label": "+Fx",
+        "held": true,
+        "max_disp_mm": 0.3866,
+        "max_rot_deg": 0.427,
+        "max_friction_ratio": 0.29762
+      },
+      {
+        "label": "-Fx",
+        "held": true,
+        "max_disp_mm": 0.4802,
+        "max_rot_deg": 0.465,
+        "max_friction_ratio": 0.41095
+      },
+      {
+        "label": "+Fy",
+        "held": true,
+        "max_disp_mm": 0.4362,
+        "max_rot_deg": 0.442,
+        "max_friction_ratio": 0.33005
+      },
+      {
+        "label": "-Fy",
+        "held": true,
+        "max_disp_mm": 0.4359,
+        "max_rot_deg": 0.45,
+        "max_friction_ratio": 0.36902
+      },
+      {
+        "label": "+Fz",
+        "held": true,
+        "max_disp_mm": 0.424,
+        "max_rot_deg": 0.46,
+        "max_friction_ratio": 0.34227
+      },
+      {
+        "label": "-Fz",
+        "held": true,
+        "max_disp_mm": 0.4457,
+        "max_rot_deg": 0.433,
+        "max_friction_ratio": 0.35504
+      },
+      {
+        "label": "+Tx",
+        "held": true,
+        "max_disp_mm": 0.426,
+        "max_rot_deg": 0.406,
+        "max_friction_ratio": 0.33784
+      },
+      {
+        "label": "-Tx",
+        "held": true,
+        "max_disp_mm": 0.4407,
+        "max_rot_deg": 0.486,
+        "max_friction_ratio": 0.35903
+      },
+      {
+        "label": "+Ty",
+        "held": true,
+        "max_disp_mm": 0.4326,
+        "max_rot_deg": 0.431,
+        "max_friction_ratio": 0.35
+      },
+      {
+        "label": "-Ty",
+        "held": true,
+        "max_disp_mm": 0.4344,
+        "max_rot_deg": 0.462,
+        "max_friction_ratio": 0.34752
+      },
+      {
+        "label": "+Tz",
+        "held": true,
+        "max_disp_mm": 0.4272,
+        "max_rot_deg": 0.45,
+        "max_friction_ratio": 0.36034
+      },
+      {
+        "label": "-Tz",
+        "held": true,
+        "max_disp_mm": 0.4394,
+        "max_rot_deg": 0.442,
+        "max_friction_ratio": 0.33773
+      }
+    ],
+    "notes": "2.5D grasp certifies planar wrenches (+-Fx, +-Fy, +-Tz); out-of-plane +-Fz/+-Tx/+-Ty rely on vertical friction."
+  }
+}

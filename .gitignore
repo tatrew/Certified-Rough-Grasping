@@ -1,0 +1,25 @@
+# Lean / Lake build cache
+grasp_lean/.lake/
+.lake/
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# LaTeX auxiliary files
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.bbl
+*.blg
+
+# OS / Editor
+.DS_Store
+*.swp
+*~
