@@ -521,62 +521,113 @@ theorem regTetra_caging_3D (Ω : Set (Fin 3 → ℝ)) {a R_tip r_in : ℝ}
       ring
   linarith
 
-/-! ### 6. Concrete Macro-Caging Benchmarks (BM8a, BM8b, BM8c) -/
+/-! ### 6. Initial Non-Penetration Helpers & Concrete Two-Sided Sandwich Caging Benchmarks (BM8a–c) -/
+
+/-- Any 2D set `Ω ⊆ [-r_out, r_out]²` (in particular, any `Ω ⊆ B_{r_out}(0)`) lies outside the open
+fingertip disks `B_{R_tip}(quadCage d s j)` at `t = 0` whenever `r_out + R_tip ≤ d`. -/
+private lemma quadCage_init_clear {Ω : Set (Fin 2 → ℝ)} {d s R_tip r_out : ℝ}
+    (hRtip : 0 < R_tip) (hclear : r_out + R_tip ≤ d)
+    (houter : ∀ p ∈ Ω, |p 0| ≤ r_out ∧ |p 1| ≤ r_out)
+    (j : Fin 4) (p : Fin 2 → ℝ) (hp : p ∈ Ω) :
+    R_tip ≤ eucNorm (fun i => p i - quadCage d s j i) := by
+  obtain ⟨hx, hy⟩ := houter p hp
+  have hx' := abs_le.1 hx
+  have hy' := abs_le.1 hy
+  rw [← Real.sqrt_sq (le_of_lt hRtip)]
+  apply Real.sqrt_le_sqrt
+  fin_cases j <;> (simp [eucNormSq, quadCage, Fin.sum_univ_two]; nlinarith)
+
+/-- Any 3D set `Ω ⊆ B_{r_out}(0)` lies outside the open fingertip spheres
+`B_{R_tip}(regTetraVerts (D / √3) j)` at `t = 0` whenever `r_out + R_tip ≤ D`. -/
+private lemma regTetra_init_clear {Ω : Set (Fin 3 → ℝ)} {D R_tip r_out : ℝ}
+    (hD : 0 ≤ D) (hclear : r_out + R_tip ≤ D)
+    (houter : ∀ p ∈ Ω, eucNorm p ≤ r_out)
+    (j : Fin 4) (p : Fin 3 → ℝ) (hp : p ∈ Ω) :
+    R_tip ≤ eucNorm (fun i => p i - regTetraVerts (D / Real.sqrt 3) j i) := by
+  have hcj_sq : eucNormSq (regTetraVerts (D / Real.sqrt 3) j) = D ^ 2 := by
+    have ha_sq : (D / Real.sqrt 3) ^ 2 = D ^ 2 / 3 := by
+      rw [div_pow, Real.sq_sqrt (by norm_num)]
+    fin_cases j <;> (simp [eucNormSq, regTetraVerts, Fin.sum_univ_three]; linarith)
+  have hcj : eucNorm (regTetraVerts (D / Real.sqrt 3) j) = D := by
+    unfold eucNorm; rw [hcj_sq, Real.sqrt_sq hD]
+  have htri := eucNorm_add_le p (fun i => regTetraVerts (D / Real.sqrt 3) j i - p i)
+  have hsum : (fun i => p i + (regTetraVerts (D / Real.sqrt 3) j i - p i)) =
+      regTetraVerts (D / Real.sqrt 3) j := by
+    ext i; ring
+  have hsym : eucNorm (fun i => regTetraVerts (D / Real.sqrt 3) j i - p i) =
+      eucNorm (fun i => p i - regTetraVerts (D / Real.sqrt 3) j i) := by
+    unfold eucNorm eucNormSq; congr 1; exact Finset.sum_congr rfl (fun i _ => by ring)
+  rw [hsum, hcj, hsym] at htri
+  linarith [houter p hp]
 
 /-- **Benchmark 8a**: Current BM1 4-finger square (`s = 1/2`, `R_tip = 1/2`, `d = 1 + η + 1/2`)
-strictly cages **ANY** rough/fractal square `Ω ⊇ B_{1 - η}(0)` at **`η = 1/20 = 0.05`**
-(`17,500 ×` above BM1's `1/350000`!). -/
+strictly cages **ANY** rough/fractal square `B_{1 - η}(0) ⊆ Ω ⊆ [-1 - η, 1 + η]²` at
+**`η = 1/20 = 0.05`**, proving both initial non-penetration at `t = 0` and strict escape collision. -/
 theorem benchmark8a_bm1_caging_eta_005 (Ω : Set (Fin 2 → ℝ))
     (hinner : ∀ p, eucNorm p ≤ 1 - 1 / 20 → p ∈ Ω)
+    (houter : ∀ p ∈ Ω, |p 0| ≤ 1 + 1 / 20 ∧ |p 1| ≤ 1 + 1 / 20)
     (x : ℝ → Fin 2 → ℝ) (θ : ℝ → ℝ) (hx_cont : ContinuousOn x (Set.Icc 0 1))
     (hx0 : x 0 = 0)
     (hx1 : ∃ j, quadCageBeta (31 / 20) (1 / 2) j ≤ eucDot (x 1) (quadCageNu j)) :
-    ∃ t ∈ Set.Icc (0 : ℝ) 1, ∃ j : Fin 4, ∃ p ∈ Ω,
-      eucNorm (fun i => (x t i + rot2Fin (θ t) p i) - quadCage (31 / 20) (1 / 2) j i) < 1 / 2 :=
-  quadCage_caging_2D Ω (d := 31 / 20) (s := 1 / 2) (R_tip := 1 / 2) (r_in := 19 / 20)
+    (∀ j : Fin 4, ∀ p ∈ Ω, (1 / 2 : ℝ) ≤ eucNorm (fun i => p i - quadCage (31 / 20) (1 / 2) j i)) ∧
+    (∃ t ∈ Set.Icc (0 : ℝ) 1, ∃ j : Fin 4, ∃ p ∈ Ω,
+      eucNorm (fun i => (x t i + rot2Fin (θ t) p i) - quadCage (31 / 20) (1 / 2) j i) < 1 / 2) :=
+  ⟨quadCage_init_clear (by norm_num) (by norm_num) houter,
+   quadCage_caging_2D Ω (d := 31 / 20) (s := 1 / 2) (R_tip := 1 / 2) (r_in := 19 / 20)
     (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-    (fun p hp => hinner p (by linarith)) (by norm_num) x θ hx_cont hx0 hx1
+    (fun p hp => hinner p (by linarith)) (by norm_num) x θ hx_cont hx0 hx1⟩
 
-/-- **Benchmark 8b (Balanced, `s = 1/5`, retains form-closure!)**: strictly cages ANY rough/fractal
-square up to **`η = 1/6 ≈ 0.167`** (`R_tip = 1/2`, `d = 1 + 1/6 + 1/2 = 5/3`). -/
+/-- **Benchmark 8b (Balanced, `s = 1/5`, retains form-closure asymmetry)**: strictly cages ANY
+`B_{1 - η}(0) ⊆ Ω ⊆ [-1 - η, 1 + η]²` up to **`η = 1/6 ≈ 0.167`** (`R_tip = 1/2`, `d = 5/3`),
+including initial non-penetration at `t = 0`. -/
 theorem benchmark8b_balanced_caging_eta_016 (Ω : Set (Fin 2 → ℝ))
     (hinner : ∀ p, eucNorm p ≤ 1 - 1 / 6 → p ∈ Ω)
+    (houter : ∀ p ∈ Ω, |p 0| ≤ 1 + 1 / 6 ∧ |p 1| ≤ 1 + 1 / 6)
     (x : ℝ → Fin 2 → ℝ) (θ : ℝ → ℝ) (hx_cont : ContinuousOn x (Set.Icc 0 1))
     (hx0 : x 0 = 0)
     (hx1 : ∃ j, quadCageBeta (5 / 3) (1 / 5) j ≤ eucDot (x 1) (quadCageNu j)) :
-    ∃ t ∈ Set.Icc (0 : ℝ) 1, ∃ j : Fin 4, ∃ p ∈ Ω,
-      eucNorm (fun i => (x t i + rot2Fin (θ t) p i) - quadCage (5 / 3) (1 / 5) j i) < 1 / 2 :=
-  quadCage_caging_2D Ω (d := 5 / 3) (s := 1 / 5) (R_tip := 1 / 2) (r_in := 5 / 6)
+    (∀ j : Fin 4, ∀ p ∈ Ω, (1 / 2 : ℝ) ≤ eucNorm (fun i => p i - quadCage (5 / 3) (1 / 5) j i)) ∧
+    (∃ t ∈ Set.Icc (0 : ℝ) 1, ∃ j : Fin 4, ∃ p ∈ Ω,
+      eucNorm (fun i => (x t i + rot2Fin (θ t) p i) - quadCage (5 / 3) (1 / 5) j i) < 1 / 2) :=
+  ⟨quadCage_init_clear (by norm_num) (by norm_num) houter,
+   quadCage_caging_2D Ω (d := 5 / 3) (s := 1 / 5) (R_tip := 1 / 2) (r_in := 5 / 6)
     (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-    (fun p hp => hinner p (by linarith)) (by norm_num) x θ hx_cont hx0 hx1
+    (fun p hp => hinner p (by linarith)) (by norm_num) x θ hx_cont hx0 hx1⟩
 
 /-- **Benchmark 8b-sym (Symmetric diamond, `s = 0`)**: strictly cages ANY rough/fractal body
-containing `B_{3/4}(0)` at **`η = 1/4 = 0.25`** (quarter of body half-width!). -/
+`B_{3/4}(0) ⊆ Ω ⊆ [-5/4, 5/4]²` at **`η = 1/4 = 0.25`**, including initial non-penetration at `t = 0`. -/
 theorem benchmark8b_symmetric_caging_eta_025 (Ω : Set (Fin 2 → ℝ))
     (hinner : ∀ p, eucNorm p ≤ 3 / 4 → p ∈ Ω)
+    (houter : ∀ p ∈ Ω, |p 0| ≤ 5 / 4 ∧ |p 1| ≤ 5 / 4)
     (x : ℝ → Fin 2 → ℝ) (θ : ℝ → ℝ) (hx_cont : ContinuousOn x (Set.Icc 0 1))
     (hx0 : x 0 = 0)
     (hx1 : ∃ j, quadCageBeta (7 / 4) 0 j ≤ eucDot (x 1) (quadCageNu j)) :
-    ∃ t ∈ Set.Icc (0 : ℝ) 1, ∃ j : Fin 4, ∃ p ∈ Ω,
-      eucNorm (fun i => (x t i + rot2Fin (θ t) p i) - quadCage (7 / 4) 0 j i) < 1 / 2 :=
-  quadCage_caging_2D Ω (d := 7 / 4) (s := 0) (R_tip := 1 / 2) (r_in := 3 / 4)
+    (∀ j : Fin 4, ∀ p ∈ Ω, (1 / 2 : ℝ) ≤ eucNorm (fun i => p i - quadCage (7 / 4) 0 j i)) ∧
+    (∃ t ∈ Set.Icc (0 : ℝ) 1, ∃ j : Fin 4, ∃ p ∈ Ω,
+      eucNorm (fun i => (x t i + rot2Fin (θ t) p i) - quadCage (7 / 4) 0 j i) < 1 / 2) :=
+  ⟨quadCage_init_clear (by norm_num) (by norm_num) houter,
+   quadCage_caging_2D Ω (d := 7 / 4) (s := 0) (R_tip := 1 / 2) (r_in := 3 / 4)
     (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-    hinner (by norm_num) x θ hx_cont hx0 hx1
+    hinner (by norm_num) x θ hx_cont hx0 hx1⟩
 
 /-- **Benchmark 8c (3D 4-Sphere Tetrahedral Caging — `η = 1/20 = 0.05`, `R_tip = 1`)**:
-Four spherical fingertips of radius `1` centered at distance `D = 1 + 1/20 + 1 = 41/20` (outside
-`B_{1 + 1/20}(0)`!) strictly cage ANY rough/fractal 3D body `Ω ⊇ B_{19/20}(0)` with **zero
-friction** (`μ = 0`). -/
+Four spherical fingertips of radius `1` centered at distance `D = 41/20` strictly cage ANY
+rough/fractal 3D body `B_{19/20}(0) ⊆ Ω ⊆ B_{21/20}(0)` with **zero friction** (`μ = 0`),
+proving both initial non-penetration at `t = 0` and strict escape collision. -/
 theorem benchmark8c_3D_4sphere_tetra_caging (Ω : Set (Fin 3 → ℝ))
     (hinner : ∀ p, eucNorm p ≤ 19 / 20 → p ∈ Ω)
+    (houter : ∀ p ∈ Ω, eucNorm p ≤ 21 / 20)
     (x : ℝ → Fin 3 → ℝ) (Q : ℝ → Matrix (Fin 3) (Fin 3) ℝ)
     (hQ : ∀ t, (Q t).transpose * Q t = 1)
     (hx_cont : ContinuousOn x (Set.Icc 0 1))
     (hx0 : x 0 = 0)
     (hx1 : ∃ f, (41 / 20) / Real.sqrt 3 ≤ eucDot (x 1) (regTetraNu f)) :
-    ∃ t ∈ Set.Icc (0 : ℝ) 1, ∃ j : Fin 4, ∃ p ∈ Ω,
+    (∀ j : Fin 4, ∀ p ∈ Ω,
+      (1 : ℝ) ≤ eucNorm (fun i => p i - regTetraVerts ((41 / 20) / Real.sqrt 3) j i)) ∧
+    (∃ t ∈ Set.Icc (0 : ℝ) 1, ∃ j : Fin 4, ∃ p ∈ Ω,
       eucNorm (fun i => (x t i + (Q t).mulVec p i) -
-        regTetraVerts ((41 / 20) / Real.sqrt 3) j i) < 1 := by
+        regTetraVerts ((41 / 20) / Real.sqrt 3) j i) < 1) := by
+  refine ⟨regTetra_init_clear (by norm_num) (by norm_num) houter, ?_⟩
   have hs3 : 0 < Real.sqrt 3 := Real.sqrt_pos.2 (by norm_num)
   refine regTetra_caging_3D Ω (a := (41 / 20) / Real.sqrt 3) (R_tip := 1) (r_in := 19 / 20)
     (by positivity) (by norm_num) (by norm_num) hinner ?_ x Q hQ hx_cont hx0 hx1
@@ -584,17 +635,22 @@ theorem benchmark8c_3D_4sphere_tetra_caging (Ω : Set (Fin 3 → ℝ))
     rw [div_pow, Real.sq_sqrt (by norm_num)]
   rw [hsq]; norm_num
 
-/-- **Benchmark 8c-wide (`R_tip = 2`, `η = 1/12 ≈ 0.083`)**: wider 3D tetrahedral 4-sphere cage. -/
+/-- **Benchmark 8c-wide (`R_tip = 2`, `η = 1/12 ≈ 0.083`)**: wider 3D tetrahedral 4-sphere cage
+for ANY `B_{11/12}(0) ⊆ Ω ⊆ B_{13/12}(0)`, including initial non-penetration at `t = 0`. -/
 theorem benchmark8c_3D_4sphere_tetra_caging_rtip2 (Ω : Set (Fin 3 → ℝ))
     (hinner : ∀ p, eucNorm p ≤ 11 / 12 → p ∈ Ω)
+    (houter : ∀ p ∈ Ω, eucNorm p ≤ 13 / 12)
     (x : ℝ → Fin 3 → ℝ) (Q : ℝ → Matrix (Fin 3) (Fin 3) ℝ)
     (hQ : ∀ t, (Q t).transpose * Q t = 1)
     (hx_cont : ContinuousOn x (Set.Icc 0 1))
     (hx0 : x 0 = 0)
     (hx1 : ∃ f, (37 / 12) / Real.sqrt 3 ≤ eucDot (x 1) (regTetraNu f)) :
-    ∃ t ∈ Set.Icc (0 : ℝ) 1, ∃ j : Fin 4, ∃ p ∈ Ω,
+    (∀ j : Fin 4, ∀ p ∈ Ω,
+      (2 : ℝ) ≤ eucNorm (fun i => p i - regTetraVerts ((37 / 12) / Real.sqrt 3) j i)) ∧
+    (∃ t ∈ Set.Icc (0 : ℝ) 1, ∃ j : Fin 4, ∃ p ∈ Ω,
       eucNorm (fun i => (x t i + (Q t).mulVec p i) -
-        regTetraVerts ((37 / 12) / Real.sqrt 3) j i) < 2 := by
+        regTetraVerts ((37 / 12) / Real.sqrt 3) j i) < 2) := by
+  refine ⟨regTetra_init_clear (by norm_num) (by norm_num) houter, ?_⟩
   have hs3 : 0 < Real.sqrt 3 := Real.sqrt_pos.2 (by norm_num)
   refine regTetra_caging_3D Ω (a := (37 / 12) / Real.sqrt 3) (R_tip := 2) (r_in := 11 / 12)
     (by positivity) (by norm_num) (by norm_num) hinner ?_ x Q hQ hx_cont hx0 hx1
