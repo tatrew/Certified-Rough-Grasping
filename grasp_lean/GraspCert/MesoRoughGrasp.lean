@@ -50,7 +50,7 @@ then the proximal inward unit normal `n_eff = R_tip⁻¹ (p - c)` satisfies:
 Requires **zero** differentiability, **zero** `R₀`, and has **zero** `δ_p` dependence. -/
 theorem flat_tip_normal_filter {n : ℕ}
     (p₀ n₀ p c : Fin n → ℝ) {R_tip η : ℝ}
-    (hRtip : 0 < R_tip) (hη : 0 ≤ η)
+    (hRtip : 0 < R_tip) (_hη : 0 ≤ η)
     (hn₀ : eucNormSq n₀ = 1)
     (hcp : eucNorm (fun i => c i - p i) = R_tip)
     (hinner : R_tip - η ≤ ∑ i : Fin n, (c i - p₀ i) * (-n₀ i))
@@ -668,21 +668,15 @@ lemma wrench3D_pos_diff_le {p p₀ f : Pt3} {δ_p M_f : ℝ}
   · simp [wrench3D]
   · simp [wrench3D]
   · simp [wrench3D]
-  · simp only [Fin.mk_val]
-    norm_num
-    change |(p 1 * f 2 - p 2 * f 1) - (p₀ 1 * f 2 - p₀ 2 * f 1)| ≤ δ_p * M_f
+  · change |(p 1 * f 2 - p 2 * f 1) - (p₀ 1 * f 2 - p₀ 2 * f 1)| ≤ δ_p * M_f
     rw [show (p 1 * f 2 - p 2 * f 1) - (p₀ 1 * f 2 - p₀ 2 * f 1) =
         (p 1 - p₀ 1) * f 2 - (p 2 - p₀ 2) * f 1 by ring]
     exact hpair 1 2 (by decide)
-  · simp only [Fin.mk_val]
-    norm_num
-    change |(p 2 * f 0 - p 0 * f 2) - (p₀ 2 * f 0 - p₀ 0 * f 2)| ≤ δ_p * M_f
+  · change |(p 2 * f 0 - p 0 * f 2) - (p₀ 2 * f 0 - p₀ 0 * f 2)| ≤ δ_p * M_f
     rw [show (p 2 * f 0 - p 0 * f 2) - (p₀ 2 * f 0 - p₀ 0 * f 2) =
         (p 2 - p₀ 2) * f 0 - (p 0 - p₀ 0) * f 2 by ring]
     exact hpair 2 0 (by decide)
-  · simp only [Fin.mk_val]
-    norm_num
-    change |(p 0 * f 1 - p 1 * f 0) - (p₀ 0 * f 1 - p₀ 1 * f 0)| ≤ δ_p * M_f
+  · change |(p 0 * f 1 - p 1 * f 0) - (p₀ 0 * f 1 - p₀ 1 * f 0)| ≤ δ_p * M_f
     rw [show (p 0 * f 1 - p 1 * f 0) - (p₀ 0 * f 1 - p₀ 1 * f 0) =
         (p 0 - p₀ 0) * f 1 - (p 1 - p₀ 1) * f 0 by ring]
     exact hpair 0 1 (by decide)
@@ -732,14 +726,14 @@ theorem meso_rough_coulomb_icr_2D {m : ℕ}
     intro r
     have heq : ∑ i : Fin 3, |B₀ r i.castSucc| * (∑ j : Fin 4, Δ i j) =
         |B₀ r (2 : Fin 3).castSucc| * (4 * ((1 + μ_eff) * δ_p)) := by
-      simp [Δ, Fin.sum_univ_three, Fin.sum_univ_four]
+      simp [Δ]
     rw [heq]; exact hθ r
   have hδb' : ∀ r, ∑ i : Fin 3, |B₀ r i.castSucc| *
       (∑ j : Fin 4, Δ i j * |B₀ j (Fin.last 3)|) ≤ δ_b := by
     intro r
     have heq : ∑ i : Fin 3, |B₀ r i.castSucc| * (∑ j : Fin 4, Δ i j * |B₀ j (Fin.last 3)|) =
         |B₀ r (2 : Fin 3).castSucc| * ((1 + μ_eff) * δ_p * ∑ j : Fin 4, |B₀ j (Fin.last 3)|) := by
-      simp [Δ, Fin.sum_univ_three, ← Finset.mul_sum]
+      simp [Δ, ← Finset.mul_sum]
     rw [heq]; exact hδb r
   have hray_norm : ∀ j, (coneRay2D (n₀ (idx j)) (s j) μ_eff).1 ^ 2 +
       (coneRay2D (n₀ (idx j)) (s j) μ_eff).2 ^ 2 ≤ (1 + μ_eff) ^ 2 := by
@@ -886,7 +880,7 @@ theorem meso_rough_coulomb_icr_3D {m : ℕ}
     have heq : ∑ i : Fin 6, |B₀ r i.castSucc| * (∑ j : Fin 7, Δ i j) =
         (|B₀ r (3 : Fin 6).castSucc| + |B₀ r (4 : Fin 6).castSucc| +
          |B₀ r (5 : Fin 6).castSucc|) * (7 * ((1 + μ_eff) * δ_p)) := by
-      simp [Δ, Fin.sum_univ_six, Fin.sum_univ_seven]; ring
+      simp [Δ, Fin.sum_univ_six]; ring
     rw [heq]; exact hθ r
   have hδb' : ∀ r, ∑ i : Fin 6, |B₀ r i.castSucc| *
       (∑ j : Fin 7, Δ i j * |B₀ j (Fin.last 6)|) ≤ δ_b := by
@@ -1042,10 +1036,11 @@ theorem vgroove_effective_cone_2D
     let norm_m := Real.sqrt (2 * (1 + c))
     let n_mid : Pt2 := ((n₁.1 + n₂.1) / norm_m, (n₁.2 + n₂.2) / norm_m)
     let μ_geom := Real.sqrt ((1 - c) / (1 + c))
-    InFrictionCone2D n_mid μ_geom f →
-    ∃ α₁ α₂ : ℝ, 0 ≤ α₁ ∧ 0 ≤ α₂ ∧
-      α₁ * n₁.1 + α₂ * n₂.1 = f.1 ∧ α₁ * n₁.2 + α₂ * n₂.2 = f.2 := by
-  intro c norm_m n_mid μ_geom hf
+    n_mid.1 ^ 2 + n_mid.2 ^ 2 = 1 ∧
+    (InFrictionCone2D n_mid μ_geom f ↔
+      ∃ α₁ α₂ : ℝ, 0 ≤ α₁ ∧ 0 ≤ α₂ ∧
+        α₁ * n₁.1 + α₂ * n₂.1 = f.1 ∧ α₁ * n₁.2 + α₂ * n₂.2 = f.2) := by
+  intro c norm_m n_mid μ_geom
   set s := n₁.1 * n₂.2 - n₁.2 * n₂.1
   have hcs : c ^ 2 + s ^ 2 = 1 := by
     have h1 : (n₁.1 * n₂.1 + n₁.2 * n₂.2) ^ 2 + (n₁.1 * n₂.2 - n₁.2 * n₂.1) ^ 2 =
@@ -1057,49 +1052,81 @@ theorem vgroove_effective_cone_2D
   have h1mc : 0 < 1 - c := by linarith
   have hnm_pos : 0 < norm_m := Real.sqrt_pos.2 (by linarith)
   have hnm_sq : norm_m ^ 2 = 2 * (1 + c) := Real.sq_sqrt (by linarith)
+  have hμ_nn : 0 ≤ μ_geom := Real.sqrt_nonneg _
   have hμ_sq : μ_geom ^ 2 = (1 - c) / (1 + c) := Real.sq_sqrt (by positivity)
-  let α₁ := (f.1 * n₂.2 - f.2 * n₂.1) / s
-  let α₂ := (n₁.1 * f.2 - n₁.2 * f.1) / s
-  have hsol1 : α₁ * n₁.1 + α₂ * n₂.1 = f.1 := by
-    dsimp only [α₁, α₂]; field_simp [hs_ne]; dsimp only [s]; ring
-  have hsol2 : α₁ * n₁.2 + α₂ * n₂.2 = f.2 := by
-    dsimp only [α₁, α₂]; field_simp [hs_ne]; dsimp only [s]; ring
-  -- Express `⟨f, n_mid⟩` and `⟨f, n_mid^⊥⟩` in terms of `α₁, α₂`
-  have hfn : f.1 * n_mid.1 + f.2 * n_mid.2 = (α₁ + α₂) * ((1 + c) / norm_m) := by
-    rw [← hsol1, ← hsol2]
+  have hunit_mid : n_mid.1 ^ 2 + n_mid.2 ^ 2 = 1 := by
+    dsimp only [n_mid]
+    have hnum : (n₁.1 + n₂.1) ^ 2 + (n₁.2 + n₂.2) ^ 2 = 2 * (1 + c) := by
+      have : (n₁.1 + n₂.1) ^ 2 + (n₁.2 + n₂.2) ^ 2 =
+          (n₁.1 ^ 2 + n₁.2 ^ 2) + (n₂.1 ^ 2 + n₂.2 ^ 2) + 2 * (n₁.1 * n₂.1 + n₁.2 * n₂.2) := by ring
+      rw [this, hn₁, hn₂]; dsimp only [c]; ring
+    have hdiv : ((n₁.1 + n₂.1) / norm_m) ^ 2 + ((n₁.2 + n₂.2) / norm_m) ^ 2 =
+        ((n₁.1 + n₂.1) ^ 2 + (n₁.2 + n₂.2) ^ 2) / norm_m ^ 2 := by ring
+    rw [hdiv, hnum, hnm_sq, div_self (by linarith)]
+  refine ⟨hunit_mid, ?_⟩
+  have hfn_of : ∀ α₁ α₂ : ℝ, α₁ * n₁.1 + α₂ * n₂.1 = f.1 → α₁ * n₁.2 + α₂ * n₂.2 = f.2 →
+      f.1 * n_mid.1 + f.2 * n_mid.2 = (α₁ + α₂) * ((1 + c) / norm_m) := by
+    intro α₁ α₂ h1 h2
+    rw [← h1, ← h2]
     dsimp only [n_mid, c]
-    have h1 : (α₁ * n₁.1 + α₂ * n₂.1) * (n₁.1 + n₂.1) +
+    have hsum : (α₁ * n₁.1 + α₂ * n₂.1) * (n₁.1 + n₂.1) +
         (α₁ * n₁.2 + α₂ * n₂.2) * (n₁.2 + n₂.2) =
         α₁ * (n₁.1 ^ 2 + n₁.2 ^ 2) + α₂ * (n₂.1 ^ 2 + n₂.2 ^ 2) +
         (α₁ + α₂) * (n₁.1 * n₂.1 + n₁.2 * n₂.2) := by ring
     field_simp [ne_of_gt hnm_pos]
-    rw [h1, hn₁, hn₂]; ring
-  have hft : -f.1 * n_mid.2 + f.2 * n_mid.1 = (α₂ - α₁) * (s / norm_m) := by
-    rw [← hsol1, ← hsol2]
+    rw [hsum, hn₁, hn₂]; ring
+  have hft_of : ∀ α₁ α₂ : ℝ, α₁ * n₁.1 + α₂ * n₂.1 = f.1 → α₁ * n₁.2 + α₂ * n₂.2 = f.2 →
+      -f.1 * n_mid.2 + f.2 * n_mid.1 = (α₂ - α₁) * (s / norm_m) := by
+    intro α₁ α₂ h1 h2
+    rw [← h1, ← h2]
     dsimp only [n_mid, s]
     field_simp [ne_of_gt hnm_pos]; ring
-  have hsum_nn : 0 ≤ α₁ + α₂ := by
-    have h1 := hf.1; rw [hfn] at h1
-    exact nonneg_of_mul_nonneg_left h1 (by positivity)
-  have hdiff_sq : (α₂ - α₁) ^ 2 ≤ (α₁ + α₂) ^ 2 := by
-    have h2 : |-f.1 * n_mid.2 + f.2 * n_mid.1| ^ 2 ≤
-        (μ_geom * (f.1 * n_mid.1 + f.2 * n_mid.2)) ^ 2 :=
-      pow_le_pow_left₀ (abs_nonneg _) hf.2 2
-    rw [sq_abs, hft, hfn] at h2
-    have hlhs : ((α₂ - α₁) * (s / norm_m)) ^ 2 = (α₂ - α₁) ^ 2 * ((1 - c) / 2) := by
-      have hs2 : s ^ 2 = (1 - c) * (1 + c) := by linarith
-      field_simp [ne_of_gt hnm_pos]
-      rw [hs2, hnm_sq]; ring
-    have hrhs : (μ_geom * ((α₁ + α₂) * ((1 + c) / norm_m))) ^ 2 =
-        (α₁ + α₂) ^ 2 * ((1 - c) / 2) := by
-      have : (μ_geom * ((α₁ + α₂) * ((1 + c) / norm_m))) ^ 2 =
-          μ_geom ^ 2 * (α₁ + α₂) ^ 2 * (1 + c) ^ 2 / norm_m ^ 2 := by ring
-      rw [this, hμ_sq, hnm_sq]
-      field_simp [ne_of_gt h1pc]
-    rw [hlhs, hrhs] at h2
-    nlinarith
-  have hprod_nn : 0 ≤ α₁ * α₂ := by nlinarith
-  exact ⟨α₁, α₂, by nlinarith, by nlinarith, hsol1, hsol2⟩
+  have hlhs_sq : ∀ α₁ α₂ : ℝ, ((α₂ - α₁) * (s / norm_m)) ^ 2 = (α₂ - α₁) ^ 2 * ((1 - c) / 2) := by
+    intro α₁ α₂
+    have hs2 : s ^ 2 = (1 - c) * (1 + c) := by linarith
+    field_simp [ne_of_gt hnm_pos]
+    rw [hs2, hnm_sq]; ring
+  have hrhs_sq : ∀ α₁ α₂ : ℝ, (μ_geom * ((α₁ + α₂) * ((1 + c) / norm_m))) ^ 2 =
+      (α₁ + α₂) ^ 2 * ((1 - c) / 2) := by
+    intro α₁ α₂
+    have : (μ_geom * ((α₁ + α₂) * ((1 + c) / norm_m))) ^ 2 =
+        μ_geom ^ 2 * (α₁ + α₂) ^ 2 * (1 + c) ^ 2 / norm_m ^ 2 := by ring
+    rw [this, hμ_sq, hnm_sq]
+    field_simp [ne_of_gt h1pc]
+  constructor
+  · intro hf
+    let α₁ := (f.1 * n₂.2 - f.2 * n₂.1) / s
+    let α₂ := (n₁.1 * f.2 - n₁.2 * f.1) / s
+    have hsol1 : α₁ * n₁.1 + α₂ * n₂.1 = f.1 := by
+      dsimp only [α₁, α₂]; field_simp [hs_ne]; dsimp only [s]; ring
+    have hsol2 : α₁ * n₁.2 + α₂ * n₂.2 = f.2 := by
+      dsimp only [α₁, α₂]; field_simp [hs_ne]; dsimp only [s]; ring
+    have hfn := hfn_of α₁ α₂ hsol1 hsol2
+    have hft := hft_of α₁ α₂ hsol1 hsol2
+    have hsum_nn : 0 ≤ α₁ + α₂ := by
+      have h1 := hf.1; rw [hfn] at h1
+      exact nonneg_of_mul_nonneg_left h1 (by positivity)
+    have hdiff_sq : (α₂ - α₁) ^ 2 ≤ (α₁ + α₂) ^ 2 := by
+      have h2 : |-f.1 * n_mid.2 + f.2 * n_mid.1| ^ 2 ≤
+          (μ_geom * (f.1 * n_mid.1 + f.2 * n_mid.2)) ^ 2 :=
+        pow_le_pow_left₀ (abs_nonneg _) hf.2 2
+      rw [sq_abs, hft, hfn, hlhs_sq, hrhs_sq] at h2
+      nlinarith
+    have hprod_nn : 0 ≤ α₁ * α₂ := by nlinarith
+    exact ⟨α₁, α₂, by nlinarith, by nlinarith, hsol1, hsol2⟩
+  · rintro ⟨α₁, α₂, hα₁, hα₂, hsol1, hsol2⟩
+    have hfn := hfn_of α₁ α₂ hsol1 hsol2
+    have hft := hft_of α₁ α₂ hsol1 hsol2
+    have hfn_nn : 0 ≤ f.1 * n_mid.1 + f.2 * n_mid.2 := by
+      rw [hfn]; positivity
+    refine ⟨hfn_nn, ?_⟩
+    have hsq : |-f.1 * n_mid.2 + f.2 * n_mid.1| ^ 2 ≤
+        (μ_geom * (f.1 * n_mid.1 + f.2 * n_mid.2)) ^ 2 := by
+      rw [sq_abs, hft, hfn, hlhs_sq, hrhs_sq]
+      have hprod_nn : 0 ≤ α₁ * α₂ := mul_nonneg hα₁ hα₂
+      nlinarith
+    have hrhs_nn : 0 ≤ μ_geom * (f.1 * n_mid.1 + f.2 * n_mid.2) := mul_nonneg hμ_nn hfn_nn
+    nlinarith [abs_nonneg (-f.1 * n_mid.2 + f.2 * n_mid.1)]
 
 /-! ### 6. Concrete Meso-Rough & V-Groove Benchmarks (BM6a, BM6a-spike, BM6b, BM7) -/
 
@@ -1150,7 +1177,9 @@ theorem benchmark6a_3D_4finger_meso_rough_coulomb
       (1 / 200) ∧
     HasForceClosure3D p n_eff μ := by
   have ht : ∀ j : Fin 7, ∑ k : Fin 3, ((bm4b_tQ j k : ℝ)) ^ 2 ≤ 1 := by
-    intro j; fin_cases j <;> simp [bm4b_tQ, Fin.sum_univ_three] <;> norm_num
+    have hq : ∀ j : Fin 7, ∑ k : Fin 3, (bm4b_tQ j k) ^ 2 ≤ 1 := by decide +kernel
+    intro j
+    simpa [Fin.sum_univ_three] using (Rat.cast_le (K := ℝ)).2 (hq j)
   have hn0 : ∀ k : Fin 4, ∑ q : Fin 3, ((bm4b_n0Q k q : ℝ)) ^ 2 = 1 := by
     intro k; fin_cases k <;> simp [bm4b_n0Q, Fin.sum_univ_three] <;> norm_num
   have hnorm_B : ∀ r, ∑ k, |matQToR bm4b_B0Q r k| ≤ (13 / 4 : ℝ) := by
@@ -1204,6 +1233,7 @@ theorem benchmark6a_spike_3D_4finger_meso_rough
         eucDot (fun q => c k q - (bm4b_p0Q k q : ℝ)) (fun q => (bm4b_n0Q k q : ℝ)) *
           (bm4b_n0Q k i : ℝ)) ≤ 1 / 1000) :
     let n_eff : Fin 4 → Pt3 := fun k i => (1 / 2 : ℝ)⁻¹ * (p k i - c k i)
+    (∀ k, ∑ i : Fin 3, (p k i - (bm4b_p0Q k i : ℝ)) ^ 2 ≤ (1 / 100 : ℝ) ^ 2) ∧
     HasQualityQ1
       (fun j => wrench3D (p (bm4b_idx j))
         (coneRay3D (fun q => (bm4b_n0Q (bm4b_idx j) q : ℝ))
@@ -1227,10 +1257,10 @@ theorem benchmark6a_spike_3D_4finger_meso_rough
         Real.sqrt_nonneg _
       nlinarith
     exact hlat.trans hsq_le
-  exact benchmark6a_3D_4finger_meso_rough_coulomb p c hμ hcp
+  exact ⟨hdp, benchmark6a_3D_4finger_meso_rough_coulomb p c hμ hcp
     (fun k => by linarith [hinner k])
     (fun k => by linarith [(abs_le.1 (hp_band k)).2])
-    hdp
+    hdp⟩
 
 /-- **Benchmark 6b-flat (2D 4-Finger Frictionless Square, Flat Filter — `η = 1/5000 = 2 × 10⁻⁴`)**:
 Zero friction (`μ = 0`), `R_tip = 1/2`, `δ_p = 1/100`: combining `flat_tip_normal_filter` with
@@ -1285,13 +1315,12 @@ theorem benchmark6b_2D_4finger_flat_frictionless
       (pt2ToFin2 (p k)) (pt2ToFin2 (c k))
       (R_tip := 1 / 2) (η := 1 / 5000) (by norm_num) (by norm_num)
       hn0k (hcp k) (hinner k) (houter k)
-    have hinv2 : (1 / 2 : ℝ)⁻¹ = 2 := by norm_num
     refine ⟨?_, ?_⟩
     · have hu := hf.1
-      simp [eucNormSq, Fin.sum_univ_two, pt2ToFin2, hinv2] at hu
+      simp [eucNormSq, Fin.sum_univ_two, pt2ToFin2] at hu
       exact hu
     · have hsq := hf.2.2.1
-      simp [eucNormSq, Fin.sum_univ_two, pt2ToFin2, hinv2] at hsq
+      simp [eucNormSq, Fin.sum_univ_two, pt2ToFin2] at hsq
       have hnum : 4 * (1 / 5000 : ℝ) / (1 / 2) = (1 / 25 : ℝ) ^ 2 := by norm_num
       dsimp only [n_eff]
       linarith
@@ -1326,7 +1355,7 @@ theorem benchmark6b_2D_4finger_flat_frictionless
     (fun r => by
       have : ∑ i : Fin 3, |matQToR bm1_B0Q r i.castSucc| * (∑ j : Fin 4, Δ i j) =
           (∑ i : Fin 3, |matQToR bm1_B0Q r i.castSucc|) * (4 * (3 / 50)) := by
-        simp [Δ, Fin.sum_univ_four, Finset.sum_mul]
+        simp [Δ, Finset.sum_mul]
       rw [this, hrow3 r]; norm_num)
     (fun r => by
       have : ∑ i : Fin 3, |matQToR bm1_B0Q r i.castSucc| *
@@ -1425,7 +1454,18 @@ def bm7_flank_nQ : Fin 4 → ℚ × ℚ :=
      ( 12 / 13, -5 / 13),
      ( -5 / 13,  12 / 13) ]
 
-/-- Exact proximal touching point `p_j = c_j + R_tip * n_j` (`R_tip = 1/4`, radial depth `≈ 0.87 ∈ [1 - 0.15, 1 + 0.15]`). -/
+/-- Opposing `(5, 12, 13)` valley flank inward normals paired with `bm7_flank_nQ`. -/
+def bm7_flank_opp_nQ : Fin 4 → ℚ × ℚ :=
+  ![ (-12 / 13, -5 / 13),
+     ( -5 / 13, -12 / 13),
+     ( 12 / 13,  5 / 13),
+     (  5 / 13,  12 / 13) ]
+
+/-- Nominal radial inward bisectors of the four Benchmark 7 V-groove valleys. -/
+def bm7_bisectorQ : Fin 4 → ℚ × ℚ :=
+  ![ (-1, 0), (0, -1), (1, 0), (0, 1) ]
+
+/-- Exact proximal touching point `p_j = c_j + R_tip * n_j` (`R_tip = 1/4`, radial depth `≈ 0.875 ∈ (1 - 0.15, 1 + 0.15)`). -/
 def bm7_flank_pQ : Fin 4 → ℚ × ℚ :=
   fun j => ((bm7_centersQ j).1 + (1 / 4) * (bm7_flank_nQ j).1,
             (bm7_centersQ j).2 + (1 / 4) * (bm7_flank_nQ j).2)
@@ -1441,10 +1481,19 @@ theorem benchmark7_vgroove_macro_locking :
     (∀ j : Fin 4, ((bm7_flank_nQ j).1 : ℝ) ^ 2 + ((bm7_flank_nQ j).2 : ℝ) ^ 2 = 1) ∧
     (∀ j : Fin 4, ((bm7_flank_pQ j).1 - (bm7_centersQ j).1 : ℝ) ^ 2 +
       ((bm7_flank_pQ j).2 - (bm7_centersQ j).2 : ℝ) ^ 2 = (1 / 4 : ℝ) ^ 2) ∧
-    (∀ j : Fin 4, (1 - 3 / 20 : ℝ) ^ 2 ≤
+    (∀ j : Fin 4, (1 - 3 / 20 : ℝ) ^ 2 <
       ((bm7_flank_pQ j).1 : ℝ) ^ 2 + ((bm7_flank_pQ j).2 : ℝ) ^ 2 ∧
-      ((bm7_flank_pQ j).1 : ℝ) ^ 2 + ((bm7_flank_pQ j).2 : ℝ) ^ 2 ≤ (1 + 3 / 20 : ℝ) ^ 2) ∧
+      ((bm7_flank_pQ j).1 : ℝ) ^ 2 + ((bm7_flank_pQ j).2 : ℝ) ^ 2 < (1 + 3 / 20 : ℝ) ^ 2) ∧
+    (∀ r : Fin 4, ∑ k : Fin 4, |bm7_B0Q r k| = 545 / 308) ∧
+    (∀ j : Fin 4, ∀ f : Pt2,
+      InFrictionCone2D ((bm7_bisectorQ j).1, (bm7_bisectorQ j).2) (5 / 12) f ↔
+        ∃ α₁ α₂ : ℝ, 0 ≤ α₁ ∧ 0 ≤ α₂ ∧
+          α₁ * (bm7_flank_nQ j).1 + α₂ * (bm7_flank_opp_nQ j).1 = f.1 ∧
+          α₁ * (bm7_flank_nQ j).2 + α₂ * (bm7_flank_opp_nQ j).2 = f.2) ∧
     HasQualityQ1
+      (fun j => wrench2D ((bm7_flank_pQ j).1, (bm7_flank_pQ j).2)
+        ((bm7_flank_nQ j).1, (bm7_flank_nQ j).2)) (1 / 8) ∧
+    HasQualityQ1_L2
       (fun j => wrench2D ((bm7_flank_pQ j).1, (bm7_flank_pQ j).2)
         ((bm7_flank_nQ j).1, (bm7_flank_nQ j).2)) (1 / 8) ∧
     HasFormClosure
@@ -1452,13 +1501,41 @@ theorem benchmark7_vgroove_macro_locking :
         ((bm7_flank_nQ j).1, (bm7_flank_nQ j).2)) := by
   have hunit : ∀ j : Fin 4, ((bm7_flank_nQ j).1 : ℝ) ^ 2 + ((bm7_flank_nQ j).2 : ℝ) ^ 2 = 1 := by
     intro j; fin_cases j <;> simp [bm7_flank_nQ] <;> norm_num
+  have hunit_opp : ∀ j : Fin 4,
+      ((bm7_flank_opp_nQ j).1 : ℝ) ^ 2 + ((bm7_flank_opp_nQ j).2 : ℝ) ^ 2 = 1 := by
+    intro j; fin_cases j <;> simp [bm7_flank_opp_nQ] <;> norm_num
   have hball : ∀ j : Fin 4, ((bm7_flank_pQ j).1 - (bm7_centersQ j).1 : ℝ) ^ 2 +
       ((bm7_flank_pQ j).2 - (bm7_centersQ j).2 : ℝ) ^ 2 = (1 / 4 : ℝ) ^ 2 := by
     intro j; fin_cases j <;> simp [bm7_flank_pQ, bm7_centersQ, bm7_flank_nQ] <;> norm_num
-  have hshell : ∀ j : Fin 4, (1 - 3 / 20 : ℝ) ^ 2 ≤
+  have hshell : ∀ j : Fin 4, (1 - 3 / 20 : ℝ) ^ 2 <
       ((bm7_flank_pQ j).1 : ℝ) ^ 2 + ((bm7_flank_pQ j).2 : ℝ) ^ 2 ∧
-      ((bm7_flank_pQ j).1 : ℝ) ^ 2 + ((bm7_flank_pQ j).2 : ℝ) ^ 2 ≤ (1 + 3 / 20 : ℝ) ^ 2 := by
+      ((bm7_flank_pQ j).1 : ℝ) ^ 2 + ((bm7_flank_pQ j).2 : ℝ) ^ 2 < (1 + 3 / 20 : ℝ) ^ 2 := by
     intro j; fin_cases j <;> simp [bm7_flank_pQ, bm7_centersQ, bm7_flank_nQ] <;> constructor <;> norm_num
+  have hrow_exact : ∀ r : Fin 4, ∑ k : Fin 4, |bm7_B0Q r k| = 545 / 308 := by
+    decide +kernel
+  have hcone : ∀ j : Fin 4, ∀ f : Pt2,
+      InFrictionCone2D ((bm7_bisectorQ j).1, (bm7_bisectorQ j).2) (5 / 12) f ↔
+        ∃ α₁ α₂ : ℝ, 0 ≤ α₁ ∧ 0 ≤ α₂ ∧
+          α₁ * (bm7_flank_nQ j).1 + α₂ * (bm7_flank_opp_nQ j).1 = f.1 ∧
+          α₁ * (bm7_flank_nQ j).2 + α₂ * (bm7_flank_opp_nQ j).2 = f.2 := by
+    intro j f
+    have hdot : ((bm7_flank_nQ j).1 : ℝ) * (bm7_flank_opp_nQ j).1 +
+        ((bm7_flank_nQ j).2 : ℝ) * (bm7_flank_opp_nQ j).2 = 119 / 169 := by
+      fin_cases j <;> simp [bm7_flank_nQ, bm7_flank_opp_nQ] <;> norm_num
+    have hv := (vgroove_effective_cone_2D
+      (((bm7_flank_nQ j).1 : ℝ), ((bm7_flank_nQ j).2 : ℝ))
+      (((bm7_flank_opp_nQ j).1 : ℝ), ((bm7_flank_opp_nQ j).2 : ℝ))
+      f (hunit j) (hunit_opp j) (by rw [hdot]; norm_num) (by rw [hdot]; norm_num)).2
+    have hnm : Real.sqrt (2 * (1 + (119 / 169 : ℝ))) = 24 / 13 := by
+      rw [show (2 : ℝ) * (1 + 119 / 169) = (24 / 13) ^ 2 by norm_num, Real.sqrt_sq (by norm_num)]
+    have hmu : Real.sqrt ((1 - (119 / 169 : ℝ)) / (1 + 119 / 169)) = 5 / 12 := by
+      rw [show (1 - (119 / 169 : ℝ)) / (1 + 119 / 169) = (5 / 12) ^ 2 by norm_num,
+        Real.sqrt_sq (by norm_num)]
+    have hmid : ((((bm7_flank_nQ j).1 : ℝ) + (bm7_flank_opp_nQ j).1) / (24 / 13),
+        (((bm7_flank_nQ j).2 : ℝ) + (bm7_flank_opp_nQ j).2) / (24 / 13)) =
+        (((bm7_bisectorQ j).1 : ℝ), ((bm7_bisectorQ j).2 : ℝ)) := by
+      fin_cases j <;> apply Prod.ext <;> simp [bm7_flank_nQ, bm7_flank_opp_nQ, bm7_bisectorQ] <;> norm_num
+    simpa [hdot, hnm, hmu, hmid] using hv
   have hWB : augWrenchMat (fun j => wrench2D ((bm7_flank_pQ j).1, (bm7_flank_pQ j).2)
       ((bm7_flank_nQ j).1, (bm7_flank_nQ j).2)) * matQToR bm7_B0Q = 1 := by
     have hq : augWrenchMatQ (fun j => wrench2DQ (bm7_flank_pQ j) (bm7_flank_nQ j)) * bm7_B0Q = 1 := by
@@ -1480,6 +1557,6 @@ theorem benchmark7_vgroove_macro_locking :
     (by norm_num) (by norm_num) hrow hlam
   have hq1 : ((1 : ℝ) / 4) / 2 = 1 / 8 := by norm_num
   rw [hq1] at hfc
-  exact ⟨hunit, hball, hshell, hfc.1, hfc.2.2⟩
+  exact ⟨hunit, hball, hshell, hrow_exact, hcone, hfc.1, hfc.2.1, hfc.2.2⟩
 
 end GraspCert

@@ -560,52 +560,64 @@ private lemma regTetra_init_clear {Ω : Set (Fin 3 → ℝ)} {D R_tip r_out : �
   rw [hsum, hcj, hsym] at htri
   linarith [houter p hp]
 
+/-- Helper: `rot2Fin 0 p = p`. -/
+private lemma rot2Fin_zero (p : Fin 2 → ℝ) : rot2Fin 0 p = p := by
+  ext i; fin_cases i <;> simp [rot2Fin]
+
 /-- **Benchmark 8a**: Current BM1 4-finger square (`s = 1/2`, `R_tip = 1/2`, `d = 1 + η + 1/2`)
 strictly cages **ANY** rough/fractal square `B_{1 - η}(0) ⊆ Ω ⊆ [-1 - η, 1 + η]²` at
-**`η = 1/20 = 0.05`**, proving both initial non-penetration at `t = 0` and strict escape collision. -/
+**`η = 1/20 = 0.05`**, proving both initial non-penetration of `(x 0, θ 0) = (0, 0)` at `t = 0`
+and strict escape collision along every continuous escape path. -/
 theorem benchmark8a_bm1_caging_eta_005 (Ω : Set (Fin 2 → ℝ))
     (hinner : ∀ p, eucNorm p ≤ 1 - 1 / 20 → p ∈ Ω)
     (houter : ∀ p ∈ Ω, |p 0| ≤ 1 + 1 / 20 ∧ |p 1| ≤ 1 + 1 / 20)
     (x : ℝ → Fin 2 → ℝ) (θ : ℝ → ℝ) (hx_cont : ContinuousOn x (Set.Icc 0 1))
-    (hx0 : x 0 = 0)
+    (hx0 : x 0 = 0) (hθ0 : θ 0 = 0)
     (hx1 : ∃ j, quadCageBeta (31 / 20) (1 / 2) j ≤ eucDot (x 1) (quadCageNu j)) :
-    (∀ j : Fin 4, ∀ p ∈ Ω, (1 / 2 : ℝ) ≤ eucNorm (fun i => p i - quadCage (31 / 20) (1 / 2) j i)) ∧
+    (∀ j : Fin 4, ∀ p ∈ Ω,
+      (1 / 2 : ℝ) ≤ eucNorm (fun i => (x 0 i + rot2Fin (θ 0) p i) - quadCage (31 / 20) (1 / 2) j i)) ∧
     (∃ t ∈ Set.Icc (0 : ℝ) 1, ∃ j : Fin 4, ∃ p ∈ Ω,
       eucNorm (fun i => (x t i + rot2Fin (θ t) p i) - quadCage (31 / 20) (1 / 2) j i) < 1 / 2) :=
-  ⟨quadCage_init_clear (by norm_num) (by norm_num) houter,
+  ⟨fun j p hp => by
+      simpa [hx0, hθ0, rot2Fin_zero] using quadCage_init_clear (by norm_num) (by norm_num) houter j p hp,
    quadCage_caging_2D Ω (d := 31 / 20) (s := 1 / 2) (R_tip := 1 / 2) (r_in := 19 / 20)
     (by norm_num) (by norm_num) (by norm_num) (by norm_num)
     (fun p hp => hinner p (by linarith)) (by norm_num) x θ hx_cont hx0 hx1⟩
 
 /-- **Benchmark 8b (Balanced, `s = 1/5`, retains form-closure asymmetry)**: strictly cages ANY
 `B_{1 - η}(0) ⊆ Ω ⊆ [-1 - η, 1 + η]²` up to **`η = 1/6 ≈ 0.167`** (`R_tip = 1/2`, `d = 5/3`),
-including initial non-penetration at `t = 0`. -/
+including initial non-penetration of `(x 0, θ 0) = (0, 0)` at `t = 0`. -/
 theorem benchmark8b_balanced_caging_eta_016 (Ω : Set (Fin 2 → ℝ))
     (hinner : ∀ p, eucNorm p ≤ 1 - 1 / 6 → p ∈ Ω)
     (houter : ∀ p ∈ Ω, |p 0| ≤ 1 + 1 / 6 ∧ |p 1| ≤ 1 + 1 / 6)
     (x : ℝ → Fin 2 → ℝ) (θ : ℝ → ℝ) (hx_cont : ContinuousOn x (Set.Icc 0 1))
-    (hx0 : x 0 = 0)
+    (hx0 : x 0 = 0) (hθ0 : θ 0 = 0)
     (hx1 : ∃ j, quadCageBeta (5 / 3) (1 / 5) j ≤ eucDot (x 1) (quadCageNu j)) :
-    (∀ j : Fin 4, ∀ p ∈ Ω, (1 / 2 : ℝ) ≤ eucNorm (fun i => p i - quadCage (5 / 3) (1 / 5) j i)) ∧
+    (∀ j : Fin 4, ∀ p ∈ Ω,
+      (1 / 2 : ℝ) ≤ eucNorm (fun i => (x 0 i + rot2Fin (θ 0) p i) - quadCage (5 / 3) (1 / 5) j i)) ∧
     (∃ t ∈ Set.Icc (0 : ℝ) 1, ∃ j : Fin 4, ∃ p ∈ Ω,
       eucNorm (fun i => (x t i + rot2Fin (θ t) p i) - quadCage (5 / 3) (1 / 5) j i) < 1 / 2) :=
-  ⟨quadCage_init_clear (by norm_num) (by norm_num) houter,
+  ⟨fun j p hp => by
+      simpa [hx0, hθ0, rot2Fin_zero] using quadCage_init_clear (by norm_num) (by norm_num) houter j p hp,
    quadCage_caging_2D Ω (d := 5 / 3) (s := 1 / 5) (R_tip := 1 / 2) (r_in := 5 / 6)
     (by norm_num) (by norm_num) (by norm_num) (by norm_num)
     (fun p hp => hinner p (by linarith)) (by norm_num) x θ hx_cont hx0 hx1⟩
 
 /-- **Benchmark 8b-sym (Symmetric diamond, `s = 0`)**: strictly cages ANY rough/fractal body
-`B_{3/4}(0) ⊆ Ω ⊆ [-5/4, 5/4]²` at **`η = 1/4 = 0.25`**, including initial non-penetration at `t = 0`. -/
+`B_{3/4}(0) ⊆ Ω ⊆ [-5/4, 5/4]²` at **`η = 1/4 = 0.25`**, including initial non-penetration of
+`(x 0, θ 0) = (0, 0)` at `t = 0`. -/
 theorem benchmark8b_symmetric_caging_eta_025 (Ω : Set (Fin 2 → ℝ))
     (hinner : ∀ p, eucNorm p ≤ 3 / 4 → p ∈ Ω)
     (houter : ∀ p ∈ Ω, |p 0| ≤ 5 / 4 ∧ |p 1| ≤ 5 / 4)
     (x : ℝ → Fin 2 → ℝ) (θ : ℝ → ℝ) (hx_cont : ContinuousOn x (Set.Icc 0 1))
-    (hx0 : x 0 = 0)
+    (hx0 : x 0 = 0) (hθ0 : θ 0 = 0)
     (hx1 : ∃ j, quadCageBeta (7 / 4) 0 j ≤ eucDot (x 1) (quadCageNu j)) :
-    (∀ j : Fin 4, ∀ p ∈ Ω, (1 / 2 : ℝ) ≤ eucNorm (fun i => p i - quadCage (7 / 4) 0 j i)) ∧
+    (∀ j : Fin 4, ∀ p ∈ Ω,
+      (1 / 2 : ℝ) ≤ eucNorm (fun i => (x 0 i + rot2Fin (θ 0) p i) - quadCage (7 / 4) 0 j i)) ∧
     (∃ t ∈ Set.Icc (0 : ℝ) 1, ∃ j : Fin 4, ∃ p ∈ Ω,
       eucNorm (fun i => (x t i + rot2Fin (θ t) p i) - quadCage (7 / 4) 0 j i) < 1 / 2) :=
-  ⟨quadCage_init_clear (by norm_num) (by norm_num) houter,
+  ⟨fun j p hp => by
+      simpa [hx0, hθ0, rot2Fin_zero] using quadCage_init_clear (by norm_num) (by norm_num) houter j p hp,
    quadCage_caging_2D Ω (d := 7 / 4) (s := 0) (R_tip := 1 / 2) (r_in := 3 / 4)
     (by norm_num) (by norm_num) (by norm_num) (by norm_num)
     hinner (by norm_num) x θ hx_cont hx0 hx1⟩

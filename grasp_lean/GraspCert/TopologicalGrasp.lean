@@ -4,27 +4,29 @@ import Mathlib.Topology.Compactness.Compact
 import Mathlib.Tactic
 
 /-!
-# TopologicalGrasp: Gale–Hex 2D Plane-Crossing & Non-Smooth Macro-Roughness Equilibrium
+# TopologicalGrasp: Gale–Hex 2D Plane-Crossing & Non-Smooth Macro-Roughness Contact-Radius Existence
 
 Autonomous port of the discrete dual-triangulation parity (Gale–Hex) and 2D plane-crossing
 common-zero theorem (`plane_crossing_common_zero`) from:
-> E. Salikhzyanov, *Similarity Rigidity, the Inverted 4D Picket-Fence, and Inscribed Rectangles
-> on Non-Smooth Spirals* (`square_rigidity/square_lean/SquareRigidity/SquareSpiralTheorem.lean`,
-> Theorem 5.7(b)),
+> E. Salikhzyanov, *Similarity Rigidity, the Inverted 4D Picket-Fence, and Inscribed Squares
+> on Non-Smooth Spirals* (`Similarity-Rigidity-Inscribed-Rectangles`:
+> `square_rigidity/square_lean/SquareRigidity/SquareSpiralTheorem.lean`, Theorem 5.7(b)),
 
-applied to **large-amplitude, non-smooth, non-monotone, non-Lipschitz macro-rough grasping**
-(`η ~ O(1)`), where Banach's contraction mapping theorem (`4 C_L λ ≤ 1/2`) fails because slopes
-or oscillations are uncontrolled:
+applied to **large-amplitude, non-smooth, non-monotone, non-Lipschitz macro-rough contact-radius
+matching** (`η ~ O(1)`), where Banach's contraction mapping theorem (`4 C_L λ ≤ 1/2`) fails because
+slopes or oscillations are uncontrolled:
 
 1. **`plane_crossing_common_zero`**: Purely continuous 2D Poincaré–Miranda-type common-zero
    theorem on `[a, b] × [c, d]`, requiring **zero** differentiability, **zero** Lipschitz bound,
    and **zero** monotonicity (even Cantor-singular or Weierstrass-fractal functions!).
-2. **`topological_2param_grasp_equilibrium`**: General 2-parameter continuous grasp equilibrium /
-   coupled jaw-contact existence certificate checking **only** boundary signs on `[a, b] × [c, d]`.
-3. **`benchmark9_macro_wave_topological_grasp`**: Exact simultaneous 4-finger contact equilibrium
-   on the macro-rough profile `r(θ) = 1 + (1/4) cos(8θ) + δ(θ)` for **ANY** continuous (possibly
-   nowhere-differentiable) roughness `|δ(θ)| ≤ 1/20` (total roughness amplitude **`η = 3/10 = 0.30`**!)
-   and **ANY** continuous preload/compliance coupling `|κ(θ₁, θ₂)| ≤ 1/10`.
+2. **`topological_2param_grasp_equilibrium`**: General 2-parameter continuous residual common-zero
+   wrapper checking **only** unconditional boundary signs on `[a, b] × [c, d]`.
+3. **`benchmark9_macro_wave_topological_grasp`**: Exact 2-parameter **contact-radius coincidence**
+   `r₁(θ₁*) = r₂(θ₂*) = 1 + κ(θ₁*, θ₂*)` on the macro-rough polar profiles
+   `r_k(θ) = 1 + (1/4) cos(8θ) + δ_k(θ)` for **ANY** continuous (possibly nowhere-differentiable)
+   roughness `|δ_k(θ)| ≤ 1/20` (total roughness amplitude **`η = 3/10 = 0.30`**!) and **ANY**
+   continuous opening/compliance coupling `|κ(θ₁, θ₂)| ≤ 1/10` (purely kinematic contact-radius
+   existence; no surface normals or wrench closure asserted).
 -/
 
 namespace GraspCert
@@ -755,19 +757,19 @@ theorem topological_2param_grasp_equilibrium
   plane_crossing_common_zero hab hcd hF₁ hF₂ hbot htop
     (fun y hy _ => hleft y hy) (fun y hy _ => hright y hy)
 
-/-- **Benchmark 9 (Macro-Wave Non-Smooth 4-Finger Coupled Contact — `η_total = 3/10 = 0.30`!)**:
+/-- **Benchmark 9 (Macro-Wave Non-Smooth Contact-Radius Coincidence — `η_total = 3/10 = 0.30`!)**:
 Consider two polar macro-wave jaw profiles
 `r₁(θ) = 1 + (1/4) cos(8θ) + δ₁(θ)` and `r₂(θ) = 1 + (1/4) cos(8θ) + δ₂(θ)`
 where `δ₁, δ₂ : ℝ → ℝ` are **ARBITRARY continuous** (possibly nowhere-differentiable Weierstrass
 or Cantor-singular!) perturbations with `|δ_k(θ)| ≤ 1/20` (total peak-to-nominal amplitude
-`η = 1/4 + 1/20 = 3/10 = 0.30`), and `κ : ℝ × ℝ → ℝ` is **ANY** continuous mechanical
-compliance/preload coupling with `|κ(θ₁, θ₂)| ≤ 1/10`.
+`η = 1/4 + 1/20 = 3/10 = 0.30`), and `κ : ℝ × ℝ → ℝ` is **ANY** continuous opening-coupling
+function with `|κ(θ₁, θ₂)| ≤ 1/10`.
 
-Then there exists an exact synchronous contact pair `(θ₁*, θ₂*) ∈ [0, π/8] × [π/2, 5π/8]`
-(inducing 4 distinct contacts `(θ₁*, θ₂*, θ₁* + π, θ₂* + π)` for a symmetric 2-pair 4-finger
-gripper) solving BOTH coupled macro-rough equations simultaneously:
-1. `r₁(θ₁*) = r₂(θ₂*)` (equal jaw opening across both opposing pairs), and
-2. `r₂(θ₂*) = 1 + κ(θ₁*, θ₂*)` (exact preload equilibrium),
+Then there exists `(θ₁*, θ₂*) ∈ [0, π/8] × [π/2, 5π/8]` solving BOTH coupled geometric equations
+simultaneously (a kinematic Poincaré–Miranda contact-radius coincidence, without force/torque
+closure or `Q₁`):
+1. `r₁(θ₁*) = r₂(θ₂*)` (equal jaw opening), and
+2. `r₂(θ₂*) = 1 + κ(θ₁*, θ₂*)` (coupled radius target),
 with strictly positive radius `r₁(θ₁*) ∈ [9/10, 11/10]`. -/
 theorem benchmark9_macro_wave_topological_grasp
     (δ₁ δ₂ : ℝ → ℝ) (κ : ℝ × ℝ → ℝ)

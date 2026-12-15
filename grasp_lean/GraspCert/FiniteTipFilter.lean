@@ -150,7 +150,7 @@ tangent at `p₀` with unit inward normal `n₀`. If a rough-boundary contact po
 `‖p - o₀‖₂ ≤ R₀ + η + δ_p² / (2 R₀)`. -/
 theorem outer_bound_of_halfspace {n : ℕ}
     (p₀ n₀ p : Fin n → ℝ) {R₀ η δ_p : ℝ}
-    (hR₀ : 0 < R₀) (hη : 0 ≤ η) (hδp : 0 ≤ δ_p)
+    (hR₀ : 0 < R₀) (hη : 0 ≤ η) (_hδp : 0 ≤ δ_p)
     (hn₀ : eucNormSq n₀ = 1)
     (hdp : eucNormSq (fun i => p i - p₀ i) ≤ δ_p ^ 2)
     (hhalf : eucDot (fun i => p i - p₀ i) (fun i => -n₀ i) ≤ η) :

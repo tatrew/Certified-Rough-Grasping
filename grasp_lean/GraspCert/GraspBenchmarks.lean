@@ -158,8 +158,8 @@ theorem verifyFormClosureICR_sound {d : ℕ}
   have hbary_R : 2 * (C₀ : ℝ) ^ 2 * (((d + 1 : ℕ) : ℝ) * (ε : ℝ)) ≤ (lam_min : ℝ) / 2 := by
     have := (Rat.cast_le (K := ℝ)).2 hbary
     simpa using this
-  exact icr_formClosure_stability (fun j i => (w₀ j i : ℝ)) (matQToR B₀) hWB_R
-    hC₀_R hlam_R hε_R hnorm_R hlam₀_R hneum_R hbary_R w hw
+  exact (icr_formClosure_stability (fun j i => (w₀ j i : ℝ)) (matQToR B₀) hWB_R
+    hC₀_R hlam_R hε_R hnorm_R hlam₀_R hneum_R hbary_R w hw).2
 
 /-! ### Part 2: Benchmark 1 — 2D Nowhere-Differentiable Super-Weierstrass Fractal Object -/
 

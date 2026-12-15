@@ -29,13 +29,14 @@ import GraspCert
 #print axioms GraspCert.certified_rough_coulomb_icr_2D
 #print axioms GraspCert.certified_rough_coulomb_icr_3D
 
--- PicketGrasp (6)
+-- PicketGrasp (7)
 #print axioms GraspCert.hasDerivAt_knurlPoint
 #print axioms GraspCert.knurlNormal_perp_tangent
 #print axioms GraspCert.whWrench_mul_whInv
 #print axioms GraspCert.knurled_circle_picket_formClosure
 #print axioms GraspCert.knurled_circle_picket_formClosure_mult4
 #print axioms GraspCert.picket_equilibrium_contraction
+#print axioms GraspCert.benchmark2_picket_equilibrium_instantiation
 
 -- GraspBenchmarks (12)
 #print axioms GraspCert.verifyFormClosureICR_sound
@@ -51,7 +52,7 @@ import GraspCert
 #print axioms GraspCert.benchmark4b_3D_4finger_coulomb_icr
 #print axioms GraspCert.benchmark4b_3D_4finger_rough_coulomb_icr
 
--- KinematicPicketGrasp (25)
+-- KinematicPicketGrasp (27)
 #print axioms GraspCert.norm_chuckOp_le
 #print axioms GraspCert.isSquareQuad_iff_geometry
 #print axioms GraspCert.chuckOp_smul_eq_mulVec
@@ -66,6 +67,7 @@ import GraspCert
 #print axioms GraspCert.quarticShear_left_inv
 #print axioms GraspCert.quarticShear_right_inv
 #print axioms GraspCert.hasFDerivAt_quarticShear
+#print axioms GraspCert.det_quarticShearDPhi_eq_one
 #print axioms GraspCert.quarticShear_fixes_unitSquare
 #print axioms GraspCert.quarticShearDPhi_at_unitSquare
 #print axioms GraspCert.det_quarticShearTangents
@@ -77,6 +79,7 @@ import GraspCert
 #print axioms GraspCert.unitNormal_sub_le_of_tangent_sub
 #print axioms GraspCert.benchmark5b_pythShear_C1_coupled_grasp
 #print axioms GraspCert.benchmark5c_pythShear_4jaw_coulomb_grasp
+#print axioms GraspCert.benchmark5b_quarticShear_concrete_C1_grasp
 
 -- RationalVerifiers (34)
 #print axioms GraspCert.verifyPosNormalICR2D_sound
@@ -149,10 +152,11 @@ import GraspCert
 #print axioms GraspCert.topological_2param_grasp_equilibrium
 #print axioms GraspCert.benchmark9_macro_wave_topological_grasp
 
--- RectangularSDFGrasp (12)
+-- RectangularSDFGrasp (16)
 #print axioms GraspCert.rectQuadPos_injective
 #print axioms GraspCert.det_rectChuckMat_trig
 #print axioms GraspCert.det_rectChuckMat_similarity_obstruction
+#print axioms GraspCert.hasFDerivAt_evalSDFOnRect
 #print axioms GraspCert.det_sdfGradJac_eq_R_mul_det_rectChuckMat
 #print axioms GraspCert.linf_macro_facet_nondegenerate
 #print axioms GraspCert.sdf_open_cube_covering
@@ -160,5 +164,8 @@ import GraspCert
 #print axioms GraspCert.minkowski_valley_bridging
 #print axioms GraspCert.walsh_hadamard_three_cosine_P_alpha
 #print axioms GraspCert.abs_walshPTilde_le_16
+#print axioms GraspCert.walshPTilde_sharp
 #print axioms GraspCert.benchmark10_rect_sdf_offset_grasp
 #print axioms GraspCert.benchmark10_sdf_exact_hit
+#print axioms GraspCert.benchmark10_linf_perturbed_exact_hit
+#print axioms GraspCert.benchmark10c_linf_constant_offset_Rtip

@@ -627,3 +627,103 @@ def test_walsh_hadamard_three_cosine_and_25d_perception():
     assert rel_err < 0.02
 
 
+def test_verifier_shape_validation_and_exact_rationals():
+    """Verify strict shape/index/dimension rejection and exact (unrounded) float-to-Fraction conversion."""
+    from rough_grasp import (
+        exact_det_q,
+        exact_inv_q,
+        simulate_ball_contact_2d,
+        to_fraction,
+        to_fraction_ceil,
+        to_fraction_floor,
+        verify_coulomb_icr_2d,
+        verify_flat_rough_icr_2d,
+        verify_meso_rough_coulomb_2d,
+        verify_meso_rough_coulomb_3d,
+        verify_pos_normal_icr_2d,
+        vgroove_effective_mu,
+    )
+
+    # Exact dyadic float conversion must NOT round small floats to 0
+    tiny = 1e-12
+    assert to_fraction(tiny) == Fraction(tiny)
+    assert to_fraction(tiny) > 0
+    assert to_fraction_ceil(tiny, denom=10**6) >= Fraction(tiny)
+    assert to_fraction_floor(tiny, denom=10**6) <= Fraction(tiny)
+    with pytest.raises(ValueError):
+        to_fraction(float("nan"))
+    with pytest.raises(TypeError):
+        to_fraction(True)  # type: ignore[arg-type]
+
+    # Non-square matrices must be rejected by exact_inv_q / exact_det_q
+    with pytest.raises(ValueError):
+        exact_inv_q([[1, 0, 0], [0, 1, 0]])
+    with pytest.raises(ValueError):
+        exact_det_q([[1, 0, 0], [0, 1, 0]])
+
+    # 3D vectors passed into 2D verifiers must be rejected cleanly (never silently truncated!)
+    pts_3d = [[1, 0, 9], [0, 1, 9], [-1, 0, 9], [0, -1, 9]]
+    nms_3d = [[-1, 0, 5], [0, -1, 5], [1, 0, 5], [0, 1, 5]]
+    I4 = [[1 if i == j else 0 for j in range(4)] for i in range(4)]
+    assert not verify_pos_normal_icr_2d(pts_3d, nms_3d, I4, 2, 1, "1/4", "1/100", "1/100").valid
+    assert not verify_flat_rough_icr_2d(pts_3d, nms_3d, I4, 2, 1, "1/4", "1/20", "1/10", "1/2", "1/1000", "1/100", "1/10").valid
+
+    # Negative Python ray index must be rejected (never wrap around with idx=-1!)
+    p2 = [[1, 0], [0, 1], [-1, 0], [0, -1]]
+    n2 = [[-1, 0], [0, -1], [1, 0], [0, 1]]
+    assert not verify_coulomb_icr_2d(p2, n2, [0, 1, 2, -1], [0, 0, 0, 0], I4, 2, 1, "1/4", 1, "1/100", "1/100").valid
+    assert not verify_meso_rough_coulomb_2d(
+        p2, n2, [0, 1, 2, -1], [0, 0, 0, 0], I4, 1, "1/4", "1/20", "1/10", 1, "1/2", "1/2", "1/100", "1/3", "1/100"
+    ).valid
+    assert not verify_meso_rough_coulomb_3d(
+        pts_3d, nms_3d, [0, 1, 2, 3, 0, 1, -1], [[1, 0, 0]] * 7,
+        [[1 if i == j else 0 for j in range(7)] for i in range(7)],
+        1, "1/4", "1/20", "1/10", 1, "1/2", "1/2", "1/100", "1/3", "1/100",
+    ).valid
+
+    # Antipodal normals in vgroove_effective_mu must raise ValueError instead of NaN
+    with pytest.raises(ValueError):
+        vgroove_effective_mu(np.array([1.0, 0.0]), np.array([-1.0, 0.0]))
+
+    # Finite-tip simulator must NOT silently overwrite an exceeded eta bound
+    sim = simulate_ball_contact_2d(
+        p0=np.array([1.0, 0.0]),
+        n0=np.array([-1.0, 0.0]),
+        R0=10.0,
+        R_tip=0.5,
+        roughness_fn=lambda phi: 0.05 * np.cos(10.0 * phi),
+        eta=0.001,
+    )
+    assert sim.outer_excess_beta > 0.0
+    assert sim.shell_ok is False
+
+
+def test_25d_perception_signed_dy_and_gating():
+    """Verify dy < 0 world-frame orientation consistency and background noise gating."""
+    from rough_grasp import propose_grasps_25d, rigidity_map_25d, rotation_invariant_rigidity_map_25d
+
+    N = 64
+    xs = np.linspace(-2.0, 2.0, N)
+    ys_pos = np.linspace(-2.0, 2.0, N)
+    ys_neg = ys_pos[::-1].copy()  # top-down image raster (dy < 0)
+    X, Y = np.meshgrid(xs, ys_pos, indexing="xy")
+    h_pos = np.exp(-0.35 * ((X + 0.15 * Y) ** 2 + 2.4 * Y ** 2)) + 0.1
+    h_neg = h_pos[::-1, :].copy()
+
+    dx = float(xs[1] - xs[0])
+    dy = float(ys_pos[1] - ys_pos[0])
+    s_pos, _ = rigidity_map_25d(h_pos, radius_px=8.0, alpha=1.2, orient=0.35, sigma_int=1.0, dx=dx, dy=dy)
+    s_neg, _ = rigidity_map_25d(h_neg, radius_px=8.0, alpha=1.2, orient=0.35, sigma_int=1.0, dx=dx, dy=-dy)
+    assert np.allclose(s_pos, s_neg[::-1, :], atol=1e-11)
+
+    abs_rot, _, _ = rotation_invariant_rigidity_map_25d(h_neg, radius_px=8.0, dx=dx, dy=-dy, energy_rel=0.05, min_coherency=0.2)
+    assert float(np.max(abs_rot)) > 0.0
+
+    p_pos = propose_grasps_25d(h_pos, xs, ys_pos, radius_px=8.0, alpha=1.2, orient=0.35, sigma_int=1.0, top_k=1)
+    p_neg = propose_grasps_25d(h_neg, xs, ys_neg, radius_px=8.0, alpha=1.2, orient=0.35, sigma_int=1.0, top_k=1)
+    assert len(p_pos) == 1 and len(p_neg) == 1
+    assert np.allclose(p_pos[0]["center"], p_neg[0]["center"], atol=1e-10)
+    assert math.isclose(p_pos[0]["s_alpha"], p_neg[0]["s_alpha"], rel_tol=1e-10)
+
+
+

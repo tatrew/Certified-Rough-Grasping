@@ -307,7 +307,8 @@ def _measure_patch_slab_3d(
     h_all = diff_all @ n_out
     tang_all = diff_all - h_all[:, None] * n_out[None, :]
     rho2_all = np.sum(tang_all * tang_all, axis=1)
-    front = (h_all > -0.45) & ((nms @ n_in) > 0.25)
+    # Retain all facing-side points (do not drop steep spikes/asperities by normal angle)
+    front = h_all > -0.45
 
     r_foot = r_min
     eta = 0.0
@@ -347,13 +348,13 @@ def _measure_patch_slab_3d(
         eta = eta_new
         r_foot = r_needed
 
-    # Check global accessibility of a sphere parked at outer plane p_ref + (r_tip + eta_tot) * n_out
-    # approaching down to inner support p_ref + (r_tip - eta_tot) * n_out outside the patch radius.
+    # Check global accessibility of a sphere parked at inner support p_ref + (r_tip - eta_tot) * n_out
+    # outside the patch footprint (must clear all outside-patch points by full radius r_tip).
     eta_tot = eta + noise_norm
     c_inner = p_ref + (r_tip - eta_tot) * n_out
     d_c = np.linalg.norm(pts - c_inner[None, :], axis=1)
     outside_patch = ~(front & (rho2_all <= (1.15 * r_foot) ** 2))
-    clear = bool(not np.any(d_c[outside_patch] < r_tip - 2.0 * eta_tot - 1e-6))
+    clear = bool(not np.any(d_c[outside_patch] < r_tip - 1e-6))
     return p_ref, eta, count, clear
 
 
@@ -482,6 +483,7 @@ def plan_meso_3d(
     n_candidates: int = 40,
     n_quad_trials: int = 320,
     allow_crowned_pads: bool = True,
+    require_spike_covered: bool = False,
     seed: int = 2026,
 ) -> ScanGraspPlan:
     """Synthesize an exact ``ℚ``-certified 4-finger meso-rough 3D Coulomb grasp (Theorem 6.4b)."""
@@ -662,7 +664,7 @@ def plan_meso_3d(
             w0_q = [wrench_3d_q(p0_q[ray_idx[j]], cone_ray_3d_q(n0_q[ray_idx[j]], t_q[j], mu_eff_q)) for j in range(7)]
             try:
                 B0_q = exact_inv_q(aug_wrench_mat_q(w0_q))
-            except ValueError:
+            except (ValueError, ZeroDivisionError):
                 last_failure = "Rationalized augmented 7x7 wrench matrix became singular."
                 continue
 
@@ -691,19 +693,31 @@ def plan_meso_3d(
             eta_cert_m = float(eta_q) * scale_r
             dp_cert_m = float(dp_q) * scale_r
             chord_m = math.sqrt(max(0.0, 4.0 * eta_cert_m * r_tip_world))
+            spike_cov = bool(dp_cert_m >= chord_m)
+            if require_spike_covered and not spike_cov:
+                last_failure = (
+                    f"Worst-case lateral spike chord ({chord_m * 1e3:.3f} mm) exceeds "
+                    f"certified delta_p ({dp_cert_m * 1e3:.3f} mm)."
+                )
+                continue
             q1_val = float(cert.q1_lower) if cert.q1_lower is not None else 0.0
             obj = q1_val * (1.5 if clearance_m > 0.0 else 0.6) * (1.0 + 0.15 * (max_den / den_try))
 
             if obj > best_obj:
                 best_obj = obj
                 pad_note = "" if clearance_m > 0.0 else " (full spheres overlap; implies finite-aperture crowned pads)"
+                spike_note = (
+                    f" [spike_covered=True, chord={chord_m * 1e3:.2f} mm]"
+                    if spike_cov
+                    else f" [spike_covered=False: chord={chord_m * 1e3:.2f} mm > delta_p={dp_cert_m * 1e3:.2f} mm]"
+                )
                 best_plan = ScanGraspPlan(
                     mode="meso3d",
                     valid=True,
                     message=(
                         f"Certified 3D 4-finger meso-rough Coulomb grasp (verifyMesoRoughCoulombICR3D): "
                         f"Q1 >= {q1_val:.5f}, mu_eff = {float(mu_eff_q):.3f}, eta_cert = {eta_cert_m * 1e3:.3f} mm, "
-                        f"delta_p = {dp_cert_m * 1e3:.3f} mm{pad_note}."
+                        f"delta_p = {dp_cert_m * 1e3:.3f} mm{pad_note}{spike_note}."
                     ),
                     points_world=p_world,
                     normals_world=n_world,
@@ -854,6 +868,27 @@ def _random_rotation_matrix(rng: np.random.Generator) -> np.ndarray:
     )
 
 
+def _mesh_abs_winding(point: np.ndarray, verts: np.ndarray, faces: np.ndarray) -> float:
+    """Exact generalized solid-angle winding number |W(point)| via Van Oosterom–Strackee."""
+    a = verts[faces[:, 0]] - point[None, :]
+    b = verts[faces[:, 1]] - point[None, :]
+    c = verts[faces[:, 2]] - point[None, :]
+    la = np.linalg.norm(a, axis=1)
+    lb = np.linalg.norm(b, axis=1)
+    lc = np.linalg.norm(c, axis=1)
+    if np.any((la < 1e-12) | (lb < 1e-12) | (lc < 1e-12)):
+        return 0.0
+    num = np.einsum("ij,ij->i", a, np.cross(b, c))
+    den = (
+        la * lb * lc
+        + np.einsum("ij,ij->i", a, b) * lc
+        + np.einsum("ij,ij->i", b, c) * la
+        + np.einsum("ij,ij->i", c, a) * lb
+    )
+    omega = 2.0 * np.arctan2(num, den)
+    return abs(float(np.sum(omega))) / (4.0 * math.pi)
+
+
 def plan_cage_3d(
     cloud: ScanCloud,
     r_tip_m: float | None = None,
@@ -864,16 +899,44 @@ def plan_cage_3d(
     """Synthesize a frictionless (``μ = 0``) 4-sphere tetrahedral 3D cage (Theorem 7.3b)."""
     pts_raw = cloud.points
     faces = cloud.faces
-    center = 0.5 * (cloud.bbox_min + cloud.bbox_max)
+    bmin, bmax = cloud.bbox_min, cloud.bbox_max
+    center = 0.5 * (bmin + bmax)
     step = 0.08 * float(np.max(cloud.extents))
 
+    has_closed_mesh = False
+    if faces is not None and len(faces) > 0:
+        # Check if the mesh encloses positive/negative volume around the bbox center
+        has_closed_mesh = _mesh_abs_winding(center, pts_raw, faces) >= 0.5
+
+    def _is_interior(c: np.ndarray) -> bool:
+        if np.any(c <= bmin) or np.any(c >= bmax):
+            return False
+        if has_closed_mesh and faces is not None:
+            return _mesh_abs_winding(c, pts_raw, faces) >= 0.5
+        # For open meshes / point clouds, require majority inward-normal agreement
+        return float(np.mean(np.sum((c[None, :] - pts_raw) * cloud.normals, axis=1) >= 0.0)) >= 0.55
+
     def _inscribed(c: np.ndarray) -> float:
+        if not _is_interior(c):
+            return -1.0
         if faces is not None and len(faces) > 0:
             return _point_to_triangles_min_dist(c, pts_raw, faces)
         return float(np.min(np.linalg.norm(pts_raw - c[None, :], axis=1)))
 
     r_in_raw = _inscribed(center)
-    # Local pattern search to center the largest inscribed core ball inside the surface scan
+    if r_in_raw < 0.0:
+        # Fallback to centroid if bbox center lies in a concavity
+        ctr_c = cloud.centroid
+        rc = _inscribed(ctr_c)
+        if rc >= 0.0:
+            center, r_in_raw = ctr_c, rc
+        else:
+            r_in_raw = (
+                _point_to_triangles_min_dist(center, pts_raw, faces)
+                if (faces is not None and len(faces) > 0)
+                else float(np.min(np.linalg.norm(pts_raw - center[None, :], axis=1)))
+            )
+    # Local pattern search constrained strictly inside the object to maximize inscribed ball
     axes = np.vstack([np.eye(3), -np.eye(3)])
     for _ in range(10):
         improved = False
@@ -909,6 +972,8 @@ def plan_cage_3d(
 
     r_tip_val = (1.15 * scale_r) if r_tip_m is None else float(r_tip_m)
     r_tip_q = to_fraction(r_tip_val / scale_r, max_denominator=100)
+    if r_tip_q <= 0:
+        return _invalid_plan("cage3d", "Fingertip radius r_tip must be positive.", center, scale_r, r_tip_val, 0.0, sensor_noise_m)
     r_tip_norm = float(r_tip_q)
     r_tip_world = r_tip_norm * scale_r
 
@@ -926,11 +991,22 @@ def plan_cage_3d(
     if faces is not None and len(faces) > 0:
         dirs_best = _TETRA_DIRS @ best_rot.T
         req_clear = r_tip_norm + noise_norm
-        for _ in range(16):
+        for _ in range(32):
             min_face_d = min(_point_to_triangles_min_dist(best_d * dirs_best[j], pts, faces) for j in range(4))
             if min_face_d >= req_clear:
                 break
             best_d += (req_clear - min_face_d) + 1e-4
+        final_face_d = min(_point_to_triangles_min_dist(best_d * dirs_best[j], pts, faces) for j in range(4))
+        if final_face_d < req_clear - 1e-6:
+            return _invalid_plan(
+                "cage3d",
+                f"Tetrahedral cage spheres could not clear mesh triangles (min dist {final_face_d * scale_r * 1e3:.2f} mm < {req_clear * scale_r * 1e3:.2f} mm).",
+                center,
+                scale_r,
+                r_tip_world,
+                0.0,
+                sensor_noise_m,
+            )
 
     # Slight clearance buffer so floating discretization stays strictly outside all scan points
     d_clear = best_d + 1e-3
@@ -1085,8 +1161,8 @@ def _measure_patch_slab_2d(
     r_tip: float,
     noise_norm: float,
     r_min: float,
-) -> Tuple[float, int]:
-    """Conservatively measure 2D silhouette slab half-width ``eta`` around exact ``(p0, n_in)``."""
+) -> Tuple[float, int, bool]:
+    """Conservatively measure 2D silhouette slab half-width ``eta`` and global clearance around exact ``(p0, n_in)``."""
     n_out = -n_in
     diff = contour - p0[None, :]
     h = diff @ n_out
@@ -1101,7 +1177,7 @@ def _measure_patch_slab_2d(
         if count < 3:
             idx = np.where(front)[0]
             if len(idx) < 3:
-                return math.inf, count
+                return math.inf, count, False
             near = idx[np.argpartition(np.abs(t[idx]), kth=2)[:3]]
             hs = h[near]
             count = 3
@@ -1110,13 +1186,18 @@ def _measure_patch_slab_2d(
         eta_new = float(np.max(np.abs(hs)))
         eta_tot = eta_new + noise_norm
         if 2.0 * eta_tot >= r_tip:
-            return eta_new, count
+            return eta_new, count, False
         r_needed = max(r_min, 1.05 * math.sqrt(max(0.0, 4.0 * eta_tot * r_tip)))
         eta = eta_new
         if r_needed <= r_foot * 1.02 + 1e-9:
             break
         r_foot = r_needed
-    return eta, count
+    eta_tot = eta + noise_norm
+    c_inner = p0 + (r_tip - eta_tot) * n_out
+    d_c = np.linalg.norm(contour - c_inner[None, :], axis=1)
+    outside_patch = ~(front & (np.abs(t) <= 1.15 * r_foot))
+    clear = bool(not np.any(d_c[outside_patch] < r_tip - 1e-6))
+    return eta, count, clear
 
 
 def _pick_4_rays_2d(
@@ -1158,6 +1239,7 @@ def plan_depth_25d(
     sensor_noise_m: float = 0.0,
     max_den: int = 12,
     sigma_int: float = 1.6,
+    require_spike_covered: bool = False,
 ) -> ScanGraspPlan:
     """Rank grasp zones on a 2.5D RealSense/GelSight raster with ``S_α`` and certify in 2D ``ℚ``."""
     contour, z_level = _extract_contour_2d(depth, level_frac=0.45)
@@ -1182,8 +1264,28 @@ def plan_depth_25d(
     rel2 = contour - ctr2[None, :]
     scale_r = float(np.max(np.linalg.norm(rel2, axis=1)))
     ctr3 = np.array([ctr2[0], ctr2[1], z_level], dtype=np.float64)
+    if scale_r <= 1e-12:
+        return _invalid_plan(
+            "depth25d",
+            "Degenerate 2.5D contour with zero spatial extent.",
+            ctr3,
+            0.0,
+            0.0 if r_tip_m is None else float(r_tip_m),
+            mu_min,
+            sensor_noise_m,
+        )
     r_tip_val = (0.45 * scale_r) if r_tip_m is None else float(r_tip_m)
     r_tip_q = to_fraction(r_tip_val / scale_r, max_denominator=100)
+    if r_tip_q <= 0:
+        return _invalid_plan(
+            "depth25d",
+            "Fingertip radius r_tip must be positive.",
+            ctr3,
+            scale_r,
+            r_tip_val,
+            mu_min,
+            sensor_noise_m,
+        )
     r_tip_norm = float(r_tip_q)
     r_tip_world = r_tip_norm * scale_r
     noise_norm = max(0.0, float(sensor_noise_m)) / scale_r
@@ -1191,33 +1293,41 @@ def plan_depth_25d(
     c_norm = rel2 / scale_r
     r_min = max(0.07, 2.5 * pitch / scale_r)
 
-    # 1) Propose candidate rectangular grasp frames using the unbiased S_alpha rigidity map
+    # 1) Propose candidate rectangular grasp frames using energy/coherency-gated S_alpha inside object ROI
+    xx_w, yy_w = np.meshgrid(depth.xs, depth.ys, indexing="xy")
+    roi_mask = depth.valid_mask & (((xx_w - ctr2[0]) ** 2 + (yy_w - ctr2[1]) ** 2) <= (0.45 * scale_r) ** 2)
     r_est_px = max(4.0, scale_r / pitch)
-    radii = sorted({max(4.0, min(0.42 * min(H, W), f * r_est_px)) for f in (0.72, 0.85, 0.96)})
-    orients = np.linspace(0.0, 0.5 * math.pi, 6, endpoint=False)
+    radii = sorted({max(4.0, min(0.42 * min(H, W), f * r_est_px)) for f in (0.72, 0.80, 0.88, 0.96)})
+    orients = np.linspace(0.0, 0.5 * math.pi, 8, endpoint=False)
     proposals: List[Dict[str, Any]] = []
-    for rad in radii:
-        for ori in orients:
-            props = propose_grasps_25d(
-                depth.height_map,
-                depth.xs,
-                depth.ys,
-                radius_px=float(rad),
-                alpha=0.5 * math.pi,
-                orient=float(ori),
-                sigma_int=sigma_int,
-                top_k=3,
-                min_sep_px=max(4, int(rad * 0.3)),
-            )
-            for pr in props:
-                c_dist = float(np.linalg.norm(pr["center"] - ctr2))
-                if c_dist <= 0.45 * scale_r:
-                    proposals.append(pr)
+    for e_rel, min_coh in ((0.05, 0.25), (0.01, 0.10)):
+        for rad in radii:
+            for ori in orients:
+                props = propose_grasps_25d(
+                    depth.height_map,
+                    depth.xs,
+                    depth.ys,
+                    radius_px=float(rad),
+                    alpha=0.5 * math.pi,
+                    orient=float(ori),
+                    sigma_int=sigma_int,
+                    top_k=3,
+                    min_sep_px=max(4, int(rad * 0.3)),
+                    energy_rel=e_rel,
+                    min_coherency=min_coh,
+                    roi_mask=roi_mask,
+                )
+                for pr in props:
+                    c_dist = float(np.linalg.norm(pr["center"] - ctr2))
+                    if c_dist <= 0.45 * scale_r:
+                        proposals.append(pr)
+        if proposals:
+            break
 
     proposals.sort(key=lambda pr: -float(pr["abs_s_alpha"]))
-    # Build snapped 4-point contour sets from top S_alpha proposals (plus PCA-aligned fallback)
+    # Build snapped 4-point contour sets from top S_alpha proposals (plus orientation-sweep backup)
     candidate_sets: List[Tuple[float, np.ndarray, np.ndarray]] = []
-    for pr in proposals[:18]:
+    for pr in proposals[:24]:
         snapped = np.empty((4, 2), dtype=np.float64)
         sn_n = np.empty((4, 2), dtype=np.float64)
         ok = True
@@ -1279,11 +1389,14 @@ def plan_depth_25d(
 
             etas_rat: List[float] = []
             counts_rat: List[int] = []
+            all_clear = True
             for k in range(4):
-                ek, cnt = _measure_patch_slab_2d(c_norm, p0_f[k], n0_f[k], r_tip_norm, noise_norm, r_min)
+                ek, cnt, clr = _measure_patch_slab_2d(c_norm, p0_f[k], n0_f[k], r_tip_norm, noise_norm, r_min)
                 etas_rat.append(ek)
                 counts_rat.append(cnt)
-            if not all(math.isfinite(e) for e in etas_rat):
+                all_clear &= clr
+            if not all_clear or not all(math.isfinite(e) for e in etas_rat):
+                last_err = "2D silhouette patch lost outside-patch accessibility clearance."
                 continue
             eta_q = _ceil_nice_rational(max(etas_rat) + noise_norm)
             try:
@@ -1307,7 +1420,8 @@ def plan_depth_25d(
             w0_q = [wrench_2d_q(p0_q[ray_idx[j]], cone_ray_2d_q(n0_q[ray_idx[j]], ray_s_q[j], mu_eff_q)) for j in range(4)]
             try:
                 B0_q = exact_inv_q(aug_wrench_mat_q(w0_q))
-            except ValueError:
+            except (ValueError, ZeroDivisionError):
+                last_err = "Rationalized augmented 4x4 wrench matrix became singular."
                 continue
 
             margins = _componentwise_margin_q(B0_q, torque_rows=(2,), n_rays=4, mu_eff_q=mu_eff_q)
@@ -1330,9 +1444,19 @@ def plan_depth_25d(
             standoff = max(0.005, 0.25 * scale_r)
             pre_world = tip_world - standoff * n3_world
             clearance_m = _min_pair_clearance(tip_world, r_tip_world)
+            if clearance_m <= 0.0:
+                last_err = f"2.5D fingertip spheres interpenetrate (clearance={clearance_m * 1e3:.2f} mm)."
+                continue
             eta_cert_m = float(eta_q) * scale_r
             dp_cert_m = float(dp_q) * scale_r
             chord_m = math.sqrt(max(0.0, 4.0 * eta_cert_m * r_tip_world))
+            spike_cov = bool(dp_cert_m >= chord_m)
+            if require_spike_covered and not spike_cov:
+                last_err = (
+                    f"Worst-case lateral spike chord ({chord_m * 1e3:.3f} mm) exceeds "
+                    f"certified delta_p ({dp_cert_m * 1e3:.3f} mm)."
+                )
+                continue
             q1_val = float(cert.q1_lower) if cert.q1_lower is not None else 0.0
 
             # Optional symmetric 2D caging check on the silhouette radii
@@ -1344,13 +1468,18 @@ def plan_depth_25d(
 
             if q1_val > best_score:
                 best_score = q1_val
+                spike_note = (
+                    f" [spike_covered=True, chord={chord_m * 1e3:.2f} mm]"
+                    if spike_cov
+                    else f" [spike_covered=False: chord={chord_m * 1e3:.2f} mm > delta_p={dp_cert_m * 1e3:.2f} mm]"
+                )
                 best_plan = ScanGraspPlan(
                     mode="depth25d",
                     valid=True,
                     message=(
                         f"Certified 2.5D 4-finger meso-rough Coulomb grasp (verifyMesoRoughCoulombICR2D, "
                         f"sensor={depth.sensor}): Q1 >= {q1_val:.5f}, mu_eff = {float(mu_eff_q):.3f}, "
-                        f"eta_cert = {eta_cert_m * 1e3:.3f} mm, delta_p = {dp_cert_m * 1e3:.3f} mm."
+                        f"eta_cert = {eta_cert_m * 1e3:.3f} mm, delta_p = {dp_cert_m * 1e3:.3f} mm{spike_note}."
                     ),
                     points_world=p3_world,
                     normals_world=n3_world,
@@ -1367,7 +1496,7 @@ def plan_depth_25d(
                     eta_cert_m=eta_cert_m,
                     delta_p_cert_m=dp_cert_m,
                     spike_chord_m=chord_m,
-                    spike_covered=bool(dp_cert_m >= chord_m),
+                    spike_covered=spike_cov,
                     q1_lower=q1_val,
                     min_tip_clearance_m=clearance_m,
                     result=cert,
@@ -1425,6 +1554,7 @@ def plan_grasp_on_scan(
     mu_min: float = 0.8,
     sensor_noise_m: float = 0.0,
     max_den: int = 8,
+    require_spike_covered: bool = False,
     seed: int = 2026,
 ) -> ScanGraspPlan:
     """High-level entry point dispatching ``auto`` / ``meso3d`` / ``cage3d`` / ``depth25d``."""
@@ -1436,6 +1566,7 @@ def plan_grasp_on_scan(
                 mu_min=mu_min,
                 sensor_noise_m=sensor_noise_m,
                 max_den=max(max_den, 10),
+                require_spike_covered=require_spike_covered,
             )
         cloud = scan.cloud
     else:
@@ -1444,12 +1575,28 @@ def plan_grasp_on_scan(
             raise ValueError("Mode 'depth25d' requires a 2.5D DepthScan (depth PNG/TIFF or 2D .npy array).")
 
     if mode == "meso3d":
-        return plan_meso_3d(cloud, r_tip_m=r_tip_m, mu_min=mu_min, sensor_noise_m=sensor_noise_m, max_den=max_den, seed=seed)
+        return plan_meso_3d(
+            cloud,
+            r_tip_m=r_tip_m,
+            mu_min=mu_min,
+            sensor_noise_m=sensor_noise_m,
+            max_den=max_den,
+            require_spike_covered=require_spike_covered,
+            seed=seed,
+        )
     if mode == "cage3d":
         return plan_cage_3d(cloud, r_tip_m=r_tip_m, sensor_noise_m=sensor_noise_m, seed=seed)
 
     # auto for 3D cloud: try meso-rough Coulomb force-closure first; fall back to frictionless caging
-    p_meso = plan_meso_3d(cloud, r_tip_m=r_tip_m, mu_min=mu_min, sensor_noise_m=sensor_noise_m, max_den=max_den, seed=seed)
+    p_meso = plan_meso_3d(
+        cloud,
+        r_tip_m=r_tip_m,
+        mu_min=mu_min,
+        sensor_noise_m=sensor_noise_m,
+        max_den=max_den,
+        require_spike_covered=require_spike_covered,
+        seed=seed,
+    )
     p_cage = plan_cage_3d(cloud, r_tip_m=r_tip_m, sensor_noise_m=sensor_noise_m, seed=seed)
     if p_meso.valid:
         diag = dict(p_meso.diagnostics)
@@ -1576,7 +1723,11 @@ def save_scan_plot(
         ax2 = fig.add_subplot(1, ncols, 2)
         pitch = float(plan.diagnostics.get("pixel_pitch_m", 1e-3))
         rad_px = max(4.0, min(0.35 * min(scan.height_map.shape), 0.85 * plan.scale_r_m / pitch))
-        s_map, _ = rigidity_map_25d(scan.height_map, radius_px=rad_px)
+        dx_s = float(scan.xs[1] - scan.xs[0]) if len(scan.xs) > 1 else 1e-3
+        dy_s = float(scan.ys[1] - scan.ys[0]) if len(scan.ys) > 1 else -1e-3
+        s_map, _ = rigidity_map_25d(
+            scan.height_map, radius_px=rad_px, dx=dx_s, dy=dy_s, energy_rel=0.05, min_coherency=0.25
+        )
         extent = [scan.xs[0] * u_scale, scan.xs[-1] * u_scale, scan.ys[-1] * u_scale, scan.ys[0] * u_scale]
         vmax = max(float(np.percentile(np.abs(s_map), 99.0)), 1e-9)
         im2 = ax2.imshow(s_map, extent=extent, cmap="RdBu_r", vmin=-vmax, vmax=vmax, origin="upper")

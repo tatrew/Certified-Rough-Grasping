@@ -212,9 +212,9 @@
     </body>
   </worldbody>
   <actuator>
-    <position name="fact_0" joint="fjoint_0" kp="20000.00" kv="80.00" ctrlrange="0 0.020670" forcerange="-20.000 20.000"/>
+    <position name="fact_0" joint="fjoint_0" kp="20000.00" kv="80.00" ctrlrange="0 0.020670" forcerange="-16.193 16.193"/>
     <position name="fact_1" joint="fjoint_1" kp="20000.00" kv="80.00" ctrlrange="0 0.020670" forcerange="-20.000 20.000"/>
-    <position name="fact_2" joint="fjoint_2" kp="20000.00" kv="80.00" ctrlrange="0 0.020670" forcerange="-20.000 20.000"/>
-    <position name="fact_3" joint="fjoint_3" kp="20000.00" kv="80.00" ctrlrange="0 0.020670" forcerange="-20.000 20.000"/>
+    <position name="fact_2" joint="fjoint_2" kp="20000.00" kv="80.00" ctrlrange="0 0.020670" forcerange="-17.938 17.938"/>
+    <position name="fact_3" joint="fjoint_3" kp="20000.00" kv="80.00" ctrlrange="0 0.020670" forcerange="-13.091 13.091"/>
   </actuator>
 </mujoco>

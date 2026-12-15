@@ -173,17 +173,14 @@ lemma whInv_125_rowSum (j : Fin 4) :
     ∑ k : Fin 4, |whInv (12 / 13) (5 / 13) j k| ≤ (64 : ℝ) / 35 := by
   fin_cases j <;>
     simp only [Fin.sum_univ_four, whInv, Matrix.of_apply, Matrix.cons_val',
-      Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val,
-      Matrix.head_cons, Matrix.tail_cons] <;>
+      Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val] <;>
     norm_num
 
 /-- Specialized `(12/13, 5/13)` barycentric coordinates: uniform `1 / 4` on all 4 fingers. -/
 lemma whInv_125_bary (j : Fin 4) :
     (1 : ℝ) / 4 ≤ whInv (12 / 13) (5 / 13) j (Fin.last 3) := by
   fin_cases j <;>
-    simp only [whInv, Fin.last, Matrix.of_apply, Matrix.cons_val',
-      Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val,
-      Matrix.head_cons, Matrix.tail_cons] <;>
+    simp only [whInv, Fin.last, Matrix.of_apply, Matrix.cons_val'] <;>
     norm_num
 
 /-! ### Micro-Groove Exact Tilt-Matching via Intermediate Value Theorem -/
@@ -489,8 +486,7 @@ lemma ideal_wrench_eq_whWrench (j : Fin 4) :
   fin_cases j <;>
     (ext i; fin_cases i <;>
       simp [whWrench, Real.cos_zero, Real.sin_zero, Real.cos_pi_div_two, Real.sin_pi_div_two,
-        Real.cos_pi, Real.sin_pi, hcos3, hsin3] <;>
-      norm_num)
+        Real.cos_pi, Real.sin_pi, hcos3, hsin3])
 
 /-- Any 4 angles within `1 / 250` rad of the 4 cardinal angles `(0, π/2, π, 3π/2)` yield
 pairwise distinct 2D contact points on `knurlPoint a ω` (for `|a| < 1`). -/
@@ -620,11 +616,11 @@ theorem knurled_circle_picket_formClosure {a ω : ℝ}
     have h2 : max |θ j - θ_ref j| ((5 / 13) * a) ≤ max (2 * Real.pi / ω) ((5 / 13) * a) :=
       max_le_max (hθ_dist j) (le_refl _)
     exact h1.trans (h2.trans hε_bound)
-  have hres := icr_formClosure_stability (whWrench (12 / 13) (5 / 13)) (whInv (12 / 13) (5 / 13))
+  have hres := (icr_formClosure_stability (whWrench (12 / 13) (5 / 13)) (whInv (12 / 13) (5 / 13))
     hWB₀ (C₀ := 64 / 35) (lam_min := 1 / 4) (ε := 1 / 250)
     (by norm_num) (by norm_num) (by norm_num)
     whInv_125_rowSum whInv_125_bary (by norm_num) (by norm_num)
-    (fun j => knurlWrench a ω (θ j)) hw_close
+    (fun j => knurlWrench a ω (θ j)) hw_close).2
   have hq : ((1 : ℝ) / 4) / (4 * (64 / 35)) = 35 / 1024 := by norm_num
   rw [hq] at hres
   exact ⟨θ, hdist, hres.1, hres.2.1, hres.2.2⟩
@@ -688,11 +684,11 @@ theorem knurled_circle_picket_formClosure_mult4 {a : ℝ} {N : ℕ}
     have h2 : max |θ j - θ_ref j| ((5 / 13) * a) ≤ max (Real.pi / (2 * ω)) ((5 / 13) * a) :=
       max_le_max (hθ_dist j) (le_refl _)
     exact h1.trans (h2.trans hε_bound)
-  have hres := icr_formClosure_stability (whWrench (12 / 13) (5 / 13)) (whInv (12 / 13) (5 / 13))
+  have hres := (icr_formClosure_stability (whWrench (12 / 13) (5 / 13)) (whInv (12 / 13) (5 / 13))
     hWB₀ (C₀ := 64 / 35) (lam_min := 1 / 4) (ε := 1 / 250)
     (by norm_num) (by norm_num) (by norm_num)
     whInv_125_rowSum whInv_125_bary (by norm_num) (by norm_num)
-    (fun j => knurlWrench a ω (θ j)) hw_close
+    (fun j => knurlWrench a ω (θ j)) hw_close).2
   have hq : ((1 : ℝ) / 4) / (4 * (64 / 35)) = 35 / 1024 := by norm_num
   rw [hq] at hres
   exact ⟨θ, hdist, hres.1, hres.2.1, hres.2.2⟩
@@ -725,7 +721,7 @@ nonlinear remainders `E k s := w k s - w₀ k - s • u k` satisfy:
 
 If `4 * C_J * lam ≤ 1 / 2` and `8 * C_J * η ≤ h`, then by Banach's fixed-point theorem
 (`ContractingWith.exists_fixedPoint`) there exists a **unique** micro-adjustment
-`s* ∈ [-8 * C_J * η, 8 * C_J * η]⁴` achieving:
+`s* ∈ [-h, h]⁴` (with sharp drift bound `‖s*‖ ≤ 8 * C_J * η`) achieving:
 1. **Exact equal-load 2D force and torque equilibrium**: `∀ i : Fin 3, ∑ k, w k (s* k) i = 0`,
 2. **Exact torque-gauge target**: `∑ k, g k * w k (s* k) 2 = target`. -/
 theorem picket_equilibrium_contraction
@@ -745,11 +741,12 @@ theorem picket_equilibrium_contraction
     ∃ s : Vec 4, ‖s‖ ≤ 8 * C_J * η ∧
       (∀ i : Fin 3, ∑ k : Fin 4, w k (s k) i = 0) ∧
       (∑ k : Fin 4, g k * w k (s k) 2 = target) ∧
-      (∀ t : Vec 4, ‖t‖ ≤ 8 * C_J * η →
+      (∀ t : Vec 4, ‖t‖ ≤ h →
         (∀ i : Fin 3, ∑ k : Fin 4, w k (t k) i = 0) →
         (∑ k : Fin 4, g k * w k (t k) 2 = target) → t = s) := by
   set ρ : ℝ := 8 * C_J * η
   have hρ_nn : 0 ≤ ρ := by positivity
+  have hh_nn : 0 ≤ h := hρ_nn.trans h_rad
   let E : Fin 4 → ℝ → Vec 3 := fun k x i => w k x i - w₀ k i - x * u k i
   let F_E : (Fin 4 → Vec 3) → Vec 4 := fun v =>
     ![ ∑ k : Fin 4, v k 0,
@@ -787,7 +784,7 @@ theorem picket_equilibrium_contraction
     ext r
     fin_cases r
     · simp only [eqGaugeMap, matToCLM_apply, Matrix.mulVec, dotProduct, eqGaugeJacMat, F_E, E,
-        Pi.add_apply, Matrix.cons_val_zero]
+        Pi.add_apply]
       change ∑ k : Fin 4, w k (s k) 0 =
         (∑ k : Fin 4, u k 0 * s k) + ∑ k : Fin 4, (w k (s k) 0 - w₀ k 0 - s k * u k 0)
       rw [← Finset.sum_add_distrib]
@@ -798,7 +795,7 @@ theorem picket_equilibrium_contraction
         _ = ∑ k : Fin 4, (u k 0 * s k + (w k (s k) 0 - w₀ k 0 - s k * u k 0)) :=
             Finset.sum_congr rfl (fun k _ => by ring)
     · simp only [eqGaugeMap, matToCLM_apply, Matrix.mulVec, dotProduct, eqGaugeJacMat, F_E, E,
-        Pi.add_apply, Matrix.cons_val_one, Matrix.cons_val_zero]
+        Pi.add_apply]
       change ∑ k : Fin 4, w k (s k) 1 =
         (∑ k : Fin 4, u k 1 * s k) + ∑ k : Fin 4, (w k (s k) 1 - w₀ k 1 - s k * u k 1)
       rw [← Finset.sum_add_distrib]
@@ -865,7 +862,7 @@ theorem picket_equilibrium_contraction
         ∑ k : Fin 4, g k * (E k (s k) 2 - E k (t k) 2)
       rw [← Finset.sum_sub_distrib]
       refine Finset.sum_congr rfl (fun k _ => by ring)
-  have hG_lip : ∀ s t : Vec 4, ‖s‖ ≤ ρ → ‖t‖ ≤ ρ →
+  have hG_lip : ∀ s t : Vec 4, ‖s‖ ≤ h → ‖t‖ ≤ h →
       ‖G s - G t‖ ≤ (1 / 2 : ℝ) * ‖s - t‖ := by
     intro s t hs ht
     have hsub : G s - G t = -(J_equiv.symm (F_E (fun k i => E k (s k) i - E k (t k) i))) := by
@@ -875,8 +872,8 @@ theorem picket_equilibrium_contraction
     rw [hsub, norm_neg]
     have hcoord : ∀ k i, |E k (s k) i - E k (t k) i| ≤ lam * ‖s - t‖ := by
       intro k i
-      have hsk : s k ∈ Set.Icc (-h) h := abs_le.1 (((norm_vec_le_iff hρ_nn).1 hs k).trans h_rad)
-      have htk : t k ∈ Set.Icc (-h) h := abs_le.1 (((norm_vec_le_iff hρ_nn).1 ht k).trans h_rad)
+      have hsk : s k ∈ Set.Icc (-h) h := abs_le.1 ((norm_vec_le_iff hh_nn).1 hs k)
+      have htk : t k ∈ Set.Icc (-h) h := abs_le.1 ((norm_vec_le_iff hh_nn).1 ht k)
       have hst : |s k - t k| ≤ ‖s - t‖ := by
         simpa [Real.norm_eq_abs, Pi.sub_apply] using norm_le_pi_norm (s - t) k
       exact (hELip k (s k) hsk (t k) htk i).trans (mul_le_mul_of_nonneg_left hst hlam)
@@ -897,8 +894,8 @@ theorem picket_equilibrium_contraction
       _ = ρ / 2 := by ring
   have hG_mem : ∀ s : Vec 4, ‖s‖ ≤ ρ → ‖G s‖ ≤ ρ := by
     intro s hs
-    have h0 : ‖(0 : Vec 4)‖ ≤ ρ := by simpa using hρ_nn
-    have hdiff := hG_lip s 0 hs h0
+    have h0 : ‖(0 : Vec 4)‖ ≤ h := by simpa using hh_nn
+    have hdiff := hG_lip s 0 (hs.trans h_rad) h0
     simp only [sub_zero] at hdiff
     calc ‖G s‖ = ‖(G s - G 0) + G 0‖ := by abel_nf
       _ ≤ ‖G s - G 0‖ + ‖G 0‖ := norm_add_le _ _
@@ -920,7 +917,7 @@ theorem picket_equilibrium_contraction
     refine ⟨by change (1 / 2 : ℝ) < 1; norm_num, LipschitzWith.of_dist_le_mul (fun x y => ?_)⟩
     change dist (G x.1) (G y.1) ≤ (1 / 2 : ℝ) * dist x.1 y.1
     rw [dist_eq_norm, dist_eq_norm]
-    exact hG_lip x.1 y.1 (hB_mem x) (hB_mem y)
+    exact hG_lip x.1 y.1 ((hB_mem x).trans h_rad) ((hB_mem y).trans h_rad)
   let x0 : B := ⟨0, by
     change (0 : Vec 4) ∈ Metric.closedBall (0 : Vec 4) ρ
     simp [Metric.mem_closedBall, hρ_nn]⟩
@@ -953,15 +950,80 @@ theorem picket_equilibrium_contraction
   refine ⟨x_star.1, hB_mem x_star, ((hunpack x_star.1).1 hzero).1,
     ((hunpack x_star.1).1 hzero).2, ?_⟩
   intro t ht ht_eq ht_gauge
-  let xt : B := ⟨t, by
-    change t ∈ Metric.closedBall (0 : Vec 4) ρ
-    rw [Metric.mem_closedBall, dist_zero_right]
-    exact ht⟩
-  have hxt_fix : Function.IsFixedPt GB xt := by
-    apply Subtype.ext
-    exact (hfix_iff t).2 ((hunpack t).2 ⟨ht_eq, ht_gauge⟩)
-  have heq : xt = x_star :=
-    (hGB_contr.fixedPoint_unique hxt_fix).trans (hGB_contr.fixedPoint_unique hx_fix).symm
-  exact congrArg Subtype.val heq
+  have hGt : G t = t := (hfix_iff t).2 ((hunpack t).2 ⟨ht_eq, ht_gauge⟩)
+  have hGx : G x_star.1 = x_star.1 := congrArg Subtype.val hx_fix
+  have hdist : ‖t - x_star.1‖ ≤ (1 / 2 : ℝ) * ‖t - x_star.1‖ := by
+    calc ‖t - x_star.1‖ = ‖G t - G x_star.1‖ := by rw [hGt, hGx]
+      _ ≤ (1 / 2 : ℝ) * ‖t - x_star.1‖ := hG_lip t x_star.1 ht ((hB_mem x_star).trans h_rad)
+  have hnorm0 : ‖t - x_star.1‖ = 0 := le_antisymm (by linarith) (norm_nonneg _)
+  exact sub_eq_zero.1 (norm_eq_zero.1 hnorm0)
+
+/-- Concrete exact-rational instantiation of `picket_equilibrium_contraction` around the
+Walsh–Hadamard `(12/13, 5/13)` knurled-shaft nominal wrenches `w₀ = whWrench (12/13) (5/13)`
+with alternating gauge `g = (1, -1, 1, -1)`, target `20/13`, exact inverse norm `C_J = 1`,
+`h = 1/10`, `η = 1/100`, `lam = 1/8`. Demonstrates non-vacuity and full-cube uniqueness. -/
+theorem benchmark2_picket_equilibrium_instantiation
+    (w : Fin 4 → ℝ → Vec 3)
+    (hE0 : ∀ k i, |w k 0 i - whWrench (12 / 13) (5 / 13) k i| ≤ (1 / 100 : ℝ))
+    (hELip : ∀ k, ∀ s ∈ Set.Icc (-(1 / 10 : ℝ)) (1 / 10),
+      ∀ t ∈ Set.Icc (-(1 / 10 : ℝ)) (1 / 10), ∀ i : Fin 3,
+      |(w k s i - whWrench (12 / 13) (5 / 13) k i -
+          s * (![ ![1, 0, 1], ![0, 1, -1], ![-1, 0, 1], ![0, -1, -1] ] : Fin 4 → Vec 3) k i) -
+       (w k t i - whWrench (12 / 13) (5 / 13) k i -
+          t * (![ ![1, 0, 1], ![0, 1, -1], ![-1, 0, 1], ![0, -1, -1] ] : Fin 4 → Vec 3) k i)| ≤
+        (1 / 8 : ℝ) * |s - t|) :
+    ∃ s : Vec 4, ‖s‖ ≤ (2 / 25 : ℝ) ∧
+      (∀ i : Fin 3, ∑ k : Fin 4, w k (s k) i = 0) ∧
+      (∑ k : Fin 4, (![1, -1, 1, -1] : Fin 4 → ℝ) k * w k (s k) 2 = (20 / 13 : ℝ)) ∧
+      (∀ t : Vec 4, ‖t‖ ≤ (1 / 10 : ℝ) →
+        (∀ i : Fin 3, ∑ k : Fin 4, w k (t k) i = 0) →
+        (∑ k : Fin 4, (![1, -1, 1, -1] : Fin 4 → ℝ) k * w k (t k) 2 = (20 / 13 : ℝ)) →
+        t = s) := by
+  let u : Fin 4 → Vec 3 := ![ ![1, 0, 1], ![0, 1, -1], ![-1, 0, 1], ![0, -1, -1] ]
+  let g : Fin 4 → ℝ := ![1, -1, 1, -1]
+  let B : Matrix (Fin 4) (Fin 4) ℝ :=
+    !![  1 / 2,      0,  1 / 4, 1 / 4;
+             0,  1 / 2, -1 / 4, 1 / 4;
+        -1 / 2,      0,  1 / 4, 1 / 4;
+             0, -1 / 2, -1 / 4, 1 / 4 ]
+  let Jmat : Matrix (Fin 4) (Fin 4) ℝ :=
+    !![ 1,  0, -1,  0;
+        0,  1,  0, -1;
+        1, -1,  1, -1;
+        1,  1,  1,  1 ]
+  have hJ_eq : eqGaugeJacMat u g = Jmat := by
+    ext i k
+    refine Fin.lastCases ?_ (fun i' => ?_) i
+    · simp only [eqGaugeJacMat, Fin.lastCases_last]
+      fin_cases k <;> dsimp [Jmat, u, g] <;> norm_num
+    · simp only [eqGaugeJacMat, Fin.lastCases_castSucc]
+      fin_cases i' <;> fin_cases k <;> dsimp [Jmat, u] <;> norm_num
+  have hJB : eqGaugeJacMat u g * B = 1 := by
+    rw [hJ_eq]
+    ext i j
+    fin_cases i <;> fin_cases j <;>
+      simp [Jmat, B, Matrix.mul_apply, Fin.sum_univ_four] <;> norm_num
+  have hBJ : B * eqGaugeJacMat u g = 1 := by
+    rw [hJ_eq]
+    ext i j
+    fin_cases i <;> fin_cases j <;>
+      simp [Jmat, B, Matrix.mul_apply, Fin.sum_univ_four] <;> norm_num
+  let J_equiv : Vec 4 ≃L[ℝ] Vec 4 := matToCLE (eqGaugeJacMat u g) B hJB hBJ
+  have hJ : (J_equiv : Vec 4 →L[ℝ] Vec 4) = matToCLM (eqGaugeJacMat u g) :=
+    matToCLE_toCLM _ _ hJB hBJ
+  have hCJ : ‖(J_equiv.symm : Vec 4 →L[ℝ] Vec 4)‖ ≤ 1 := by
+    rw [matToCLE_symm_toCLM]
+    refine opNorm_matToCLM_le B (by norm_num) (fun r => ?_)
+    fin_cases r <;> simp [B, Fin.sum_univ_four] <;> norm_num
+  have hg : ∀ k, |g k| ≤ 1 := fun k => by fin_cases k <;> simp [g]
+  have hw0_eq : ∀ i : Fin 3, ∑ k : Fin 4, whWrench (12 / 13) (5 / 13) k i = 0 := by
+    intro i; fin_cases i <;> simp [whWrench, Fin.sum_univ_four]
+  have hw0_gauge : ∑ k : Fin 4, g k * whWrench (12 / 13) (5 / 13) k 2 = (20 / 13 : ℝ) := by
+    simp [g, whWrench, Fin.sum_univ_four]; norm_num
+  have hres := picket_equilibrium_contraction w (whWrench (12 / 13) (5 / 13)) u g (20 / 13)
+    hg hw0_eq hw0_gauge J_equiv hJ (C_J := 1) (h := 1 / 10) (η := 1 / 100) (lam := 1 / 8)
+    (by norm_num) (by norm_num) (by norm_num) hCJ hE0 hELip (by norm_num) (by norm_num)
+  obtain ⟨s, hs, heq, hgauge, huniq⟩ := hres
+  exact ⟨s, by linarith, heq, hgauge, huniq⟩
 
 end GraspCert

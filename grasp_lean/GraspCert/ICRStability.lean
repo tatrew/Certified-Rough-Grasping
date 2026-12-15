@@ -209,6 +209,10 @@ theorem icr_formClosure_stability {d : ℕ}
     (h_bary : 2 * C₀ ^ 2 * (((d + 1 : ℕ) : ℝ) * ε) ≤ lam_min / 2)
     (w : Fin (d + 1) → Vec d)
     (hw : ∀ j i, |w j i - w₀ j i| ≤ ε) :
+    (∃ B : Matrix (Fin (d + 1)) (Fin (d + 1)) ℝ,
+      augWrenchMat w * B = 1 ∧
+      (∀ r, ∑ k, |B r k| ≤ 2 * C₀) ∧
+      (∀ r, lam_min / 2 ≤ B r (Fin.last d))) ∧
     HasQualityQ1 w (lam_min / (4 * C₀)) ∧
       HasQualityQ1_L2 w (lam_min / (4 * C₀)) ∧
       HasFormClosure w := by
@@ -283,9 +287,51 @@ theorem icr_formClosure_stability {d : ℕ}
     have hlow := (abs_le.1 hdiff_j).1
     rw [hL0_eLast] at hlow
     linarith [hlam₀ j]
+  let eBasis : Fin (d + 1) → Vec (d + 1) := fun k i => if i = k then 1 else 0
+  let B : Matrix (Fin (d + 1)) (Fin (d + 1)) ℝ := fun r k => W_equiv.symm (eBasis k) r
+  have hB_mulVec : ∀ y : Vec (d + 1), B.mulVec y = W_equiv.symm y := by
+    intro y
+    have hy : y = ∑ k : Fin (d + 1), y k • eBasis k := by
+      ext i; simp [eBasis]
+    have hleft : B.mulVec y = ∑ k, y k • W_equiv.symm (eBasis k) := by
+      ext r
+      simp only [Matrix.mulVec, dotProduct, B, Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
+      refine Finset.sum_congr rfl (fun k _ => by ring)
+    rw [hleft]
+    conv_rhs => rw [hy]
+    rw [map_sum]
+    refine Finset.sum_congr rfl (fun k _ => by rw [map_smul])
+  have hAB : augWrenchMat w * B = 1 := by
+    ext i k
+    have h1 : (augWrenchMat w * B).mulVec (eBasis k) i = (1 : Matrix _ _ ℝ).mulVec (eBasis k) i := by
+      have hmv : (augWrenchMat w * B).mulVec (eBasis k) = (1 : Matrix _ _ ℝ).mulVec (eBasis k) := by
+        calc (augWrenchMat w * B).mulVec (eBasis k)
+            = (augWrenchMat w).mulVec (B.mulVec (eBasis k)) := (Matrix.mulVec_mulVec _ _ _).symm
+          _ = (augWrenchMat w).mulVec (W_equiv.symm (eBasis k)) := by rw [hB_mulVec]
+          _ = (matToCLM (augWrenchMat w)) (W_equiv.symm (eBasis k)) := rfl
+          _ = W_equiv (W_equiv.symm (eBasis k)) := by rw [← hW_coe]; rfl
+          _ = eBasis k := W_equiv.apply_symm_apply _
+          _ = (1 : Matrix _ _ ℝ).mulVec (eBasis k) := (Matrix.one_mulVec _).symm
+      exact congrFun hmv i
+    simpa [Matrix.mulVec, dotProduct, eBasis] using h1
+  have hB_clm : matToCLM B = (W_equiv.symm : Vec (d + 1) →L[ℝ] Vec (d + 1)) := by
+    ext y i
+    exact congrFun (hB_mulVec y) i
+  have hB_row : ∀ r, ∑ k, |B r k| ≤ 2 * C₀ := fun r => by
+    have h1 := rowSum_le_opNorm_matToCLM B r
+    rw [hB_clm] at h1
+    exact h1.trans hW_norm
+  have heBasis_last : eBasis (Fin.last d) = eLast := by
+    ext i
+    refine Fin.lastCases ?_ ?_ i
+    · simp [eBasis, eLast]
+    · intro i'; simp [eBasis, eLast, Fin.castSucc_ne_last]
+  have hB_bary : ∀ r, lam_min / 2 ≤ B r (Fin.last d) := fun r => by
+    simpa [B, heBasis_last] using hlam_pert r
   have hres := formClosure_and_Q1_of_CLE w W_equiv hW_coe (by positivity : 0 < 2 * C₀)
     (by positivity : 0 < lam_min / 2) hW_norm hlam_pert
   have hdiv : (lam_min / 2) / (2 * C₀) = lam_min / (4 * C₀) := by ring
+  refine ⟨⟨B, hAB, hB_row, hB_bary⟩, ?_⟩
   simpa [hdiv] using hres
 
 /-! ### Theorem 2.2: Sharp 2D & 3D Position/Normal ICR Radii -/
@@ -423,9 +469,9 @@ theorem icr_2D_position_normal
     HasQualityQ1 (fun j => wrench2D (p j) (n j)) (lam_min / (4 * C₀)) ∧
       HasQualityQ1_L2 (fun j => wrench2D (p j) (n j)) (lam_min / (4 * C₀)) ∧
       HasFormClosure (fun j => wrench2D (p j) (n j)) := by
-  refine icr_formClosure_stability (fun j => wrench2D (p₀ j) (n₀ j)) B₀ hWB₀ hC₀ hlam_pos
+  refine (icr_formClosure_stability (fun j => wrench2D (p₀ j) (n₀ j)) B₀ hWB₀ hC₀ hlam_pos
     (le_trans hδn (le_max_left _ _)) hB₀_norm hlam₀ (by simpa using h_neumann) (by simpa using h_bary)
-    (fun j => wrench2D (p j) (n j)) (fun j i => ?_)
+    (fun j => wrench2D (p j) (n j)) (fun j i => ?_)).2
   have h1 := wrench2D_sub_le hR (by norm_num : (0 : ℝ) ≤ 1) hδp hδn (hp₀ j)
     (by simpa using hn j) (hdp j) (hdn j) i
   simpa [one_mul] using h1
@@ -453,9 +499,9 @@ theorem icr_3D_position_normal
     HasQualityQ1 (fun j => wrench3D (p j) (n j)) (lam_min / (4 * C₀)) ∧
       HasQualityQ1_L2 (fun j => wrench3D (p j) (n j)) (lam_min / (4 * C₀)) ∧
       HasFormClosure (fun j => wrench3D (p j) (n j)) := by
-  refine icr_formClosure_stability (fun j => wrench3D (p₀ j) (n₀ j)) B₀ hWB₀ hC₀ hlam_pos
+  refine (icr_formClosure_stability (fun j => wrench3D (p₀ j) (n₀ j)) B₀ hWB₀ hC₀ hlam_pos
     (le_trans hδn (le_max_left _ _)) hB₀_norm hlam₀ (by simpa using h_neumann) (by simpa using h_bary)
-    (fun j => wrench3D (p j) (n j)) (fun j i => ?_)
+    (fun j => wrench3D (p j) (n j)) (fun j i => ?_)).2
   have h1 := wrench3D_sub_le hR (by norm_num : (0 : ℝ) ≤ 1) hδp hδn (hp₀ j)
     (by simpa using hn j) (hdp j) (hdn j) i
   simpa [one_mul] using h1
@@ -593,10 +639,10 @@ theorem icr_coulomb_forceClosure_2D {m : ℕ}
           (((n (idx j)).1 - (n₀ (idx j)).1) ^ 2 + ((n (idx j)).2 - (n₀ (idx j)).2) ^ 2)
         ≤ M ^ 2 * δ_n ^ 2 := mul_le_mul h1 (hdn (idx j)) (by positivity) (by positivity)
       _ = (M * δ_n) ^ 2 := by ring
-  have hstab := icr_formClosure_stability w0 B₀ hWB₀ hC₀ hlam_pos hε hB₀_norm hlam₀
+  have hstab := (icr_formClosure_stability w0 B₀ hWB₀ hC₀ hlam_pos hε hB₀_norm hlam₀
     (by simpa [M, ε] using h_neumann) (by simpa [M, ε] using h_bary) w (fun j i =>
       wrench2D_sub_le hR hM hδp (mul_nonneg hM hδn) (hp₀ (idx j)) (hray_norm j)
-        (hdp (idx j)) (hray_diff j) i)
+        (hdp (idx j)) (hray_diff j) i)).2
   refine ⟨hstab.1, fun w_ext => ?_⟩
   obtain ⟨α, hα_nonneg, hα_eq⟩ := hstab.2.2 w_ext
   -- Aggregate primitive ray contributions per finger `k : Fin m`.
@@ -915,12 +961,12 @@ theorem icr_coulomb_forceClosure_3D {m : ℕ}
   have hLn : 0 ≤ L_n := by positivity
   let ε : ℝ := max (L_n * δ_n) (R * (L_n * δ_n) + M * δ_p)
   have hε : 0 ≤ ε := le_trans (mul_nonneg hLn hδn) (le_max_left _ _)
-  have hstab := icr_formClosure_stability w0 B₀ hWB₀ hC₀ hlam_pos hε hB₀_norm hlam₀
+  have hstab := (icr_formClosure_stability w0 B₀ hWB₀ hC₀ hlam_pos hε hB₀_norm hlam₀
     (by simpa [M, L_n, ε] using h_neumann) (by simpa [M, L_n, ε] using h_bary) w (fun j i =>
       wrench3D_sub_le hR hM hδp (mul_nonneg hLn hδn) (hp₀ (idx j))
         (coneRay3D_norm_sq_le (hn (idx j)) (ht j) hμ_min)
         (hdp (idx j))
-        (coneRay3D_sub_norm_sq_le (hn (idx j)) (hn₀ (idx j)) (ht j) hμ_min hδn (hdn (idx j))) i)
+        (coneRay3D_sub_norm_sq_le (hn (idx j)) (hn₀ (idx j)) (ht j) hμ_min hδn (hdn (idx j))) i)).2
   refine ⟨hstab.1, fun w_ext => ?_⟩
   obtain ⟨α, hα_nonneg, hα_eq⟩ := hstab.2.2 w_ext
   let f : Fin m → Pt3 := fun k c =>

@@ -78,21 +78,23 @@ def make_rough_stone_block(out_path: Path) -> Path:
     half_mm = 48.0
     # Slight smooth bevel only near corners/edges while keeping six crisp rough faces
     abs_p = np.abs(pts)
-    on_face_axis = np.argmax(abs_p, axis=1)
     other_max = np.partition(abs_p, -2, axis=1)[:, -2]
     bevel = np.where(other_max > 0.86, 1.0 - 0.14 * ((other_max - 0.86) / 0.14) ** 2, 1.0)
     xyz = pts * bevel[:, None] * half_mm
 
     # Deterministic multi-frequency meso-roughness (~0.25 mm half-amplitude on a 48 mm half-width)
+    # Perturb along all maximal-coordinate face directions symmetrically (no X-axis tie bias on edges/corners)
     x, y, z = pts[:, 0], pts[:, 1], pts[:, 2]
     rough = (
         0.15 * np.sin(11.0 * x + 7.0 * y - 5.0 * z)
         + 0.09 * np.cos(19.0 * y - 13.0 * z + 3.0 * x)
         + 0.05 * np.sin(29.0 * z + 17.0 * x)
     )
-    for k in range(len(xyz)):
-        ax = int(on_face_axis[k])
-        xyz[k, ax] += math.copysign(float(rough[k]), pts[k, ax])
+    max_abs = np.max(abs_p, axis=1, keepdims=True)
+    face_mask = abs_p >= (max_abs - 1e-9)
+    perturb_dir = np.sign(pts) * face_mask
+    perturb_dir /= np.maximum(np.linalg.norm(perturb_dir, axis=1, keepdims=True), 1e-12)
+    xyz = xyz + rough[:, None] * perturb_dir
     return write_ply_binary_le(out_path, xyz, faces=faces)
 
 

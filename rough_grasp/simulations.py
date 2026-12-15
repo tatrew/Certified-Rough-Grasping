@@ -1664,7 +1664,8 @@ def sim_meso_cone_shrinking_and_vgroove(seed: int = 2026) -> Sim7Result:
         delta_p=F(1, 10),
     )
 
-    # 2. Physical 3D 4-sphere drop on eta = 0.0125 meso-rough disphenoid (adversarial tilts up to 18.2 deg!)
+    # 2. Adversarial boundary stress test on eta = 0.0125 meso-rough disphenoid
+    #    (worst-case proximal normals tilted right at the flat-filter limit cos(alpha)=0.95, 18.19 deg)
     p0_3 = np.array([[float(x) for x in p] for p in BM4B_P0], dtype=float)
     n0_3 = np.array([[float(x) for x in n] for n in BM4B_N0], dtype=float)
     t_refs = np.array([[float(x) for x in tv] for tv in BM4B_T], dtype=float)
@@ -2318,7 +2319,7 @@ def run_all_simulations(
 def generate_simulation_plots(
     out_dir: str | Path, results: Dict[str, Any] | None = None
 ) -> List[Path]:
-    """Generate 3 publication-quality PNG verification figures for the simulation suite."""
+    """Generate 5 publication-quality PNG verification figures for the simulation suite."""
     import matplotlib
 
     matplotlib.use("Agg")

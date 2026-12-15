@@ -2,7 +2,7 @@
   "mode": "depth25d",
   "status": "VALID",
   "valid": true,
-  "message": "Certified 2.5D 4-finger meso-rough Coulomb grasp (verifyMesoRoughCoulombICR2D, sensor=realsense-d435): Q1 >= 0.02733, mu_eff = 0.138, eta_cert = 2.261 mm, delta_p = 0.904 mm.",
+  "message": "Certified 2.5D 4-finger meso-rough Coulomb grasp (verifyMesoRoughCoulombICR2D, sensor=realsense-d435): Q1 >= 0.02733, mu_eff = 0.138, eta_cert = 2.261 mm, delta_p = 0.904 mm [spike_covered=False: chord=16.21 mm > delta_p=0.90 mm].",
   "units": "meters",
   "points_world_m": [
     [
@@ -279,8 +279,8 @@
     "sensor": "realsense-d435",
     "z_grasp_height_m": 0.018899999999999993,
     "z_camera_depth_m": 0.43210000000000004,
-    "s_alpha_score": 0.0,
-    "n_s_alpha_proposals": 0,
+    "s_alpha_score": -0.006099437182940088,
+    "n_s_alpha_proposals": 79,
     "contour_points": 84,
     "symmetric_quad_cage_2d_valid": false,
     "pixel_pitch_m": 0.004704652378463098
@@ -297,100 +297,100 @@
     "disturbance_torque_nm": 0.031779592161097325,
     "gravity_mps2": 0.0,
     "settled_active_fingers": 4,
-    "settled_disp_mm": 1.2313,
+    "settled_disp_mm": 1.2134,
     "wrenches_held": 12,
     "wrenches_tested": 12,
     "disp_limit_mm": 16.148,
     "rot_limit_deg": 25.0,
-    "max_disp_mm": 0.4802,
-    "max_rot_deg": 0.486,
-    "max_friction_ratio": 0.41095,
+    "max_disp_mm": 0.4913,
+    "max_rot_deg": 0.378,
+    "max_friction_ratio": 0.25866,
     "passed": true,
     "xml_path": "/Users/elmirsilkhzyanov/aoko/Certified-Rough-Grasping/results/depth_scene.xml",
     "disturbances": [
       {
         "label": "+Fx",
         "held": true,
-        "max_disp_mm": 0.3866,
-        "max_rot_deg": 0.427,
-        "max_friction_ratio": 0.29762
+        "max_disp_mm": 0.3684,
+        "max_rot_deg": 0.318,
+        "max_friction_ratio": 0.22814
       },
       {
         "label": "-Fx",
         "held": true,
-        "max_disp_mm": 0.4802,
-        "max_rot_deg": 0.465,
-        "max_friction_ratio": 0.41095
+        "max_disp_mm": 0.4574,
+        "max_rot_deg": 0.358,
+        "max_friction_ratio": 0.23187
       },
       {
         "label": "+Fy",
         "held": true,
-        "max_disp_mm": 0.4362,
-        "max_rot_deg": 0.442,
-        "max_friction_ratio": 0.33005
+        "max_disp_mm": 0.3392,
+        "max_rot_deg": 0.337,
+        "max_friction_ratio": 0.22384
       },
       {
         "label": "-Fy",
         "held": true,
-        "max_disp_mm": 0.4359,
-        "max_rot_deg": 0.45,
-        "max_friction_ratio": 0.36902
+        "max_disp_mm": 0.4913,
+        "max_rot_deg": 0.343,
+        "max_friction_ratio": 0.23721
       },
       {
         "label": "+Fz",
         "held": true,
-        "max_disp_mm": 0.424,
-        "max_rot_deg": 0.46,
-        "max_friction_ratio": 0.34227
+        "max_disp_mm": 0.4082,
+        "max_rot_deg": 0.358,
+        "max_friction_ratio": 0.21768
       },
       {
         "label": "-Fz",
         "held": true,
-        "max_disp_mm": 0.4457,
-        "max_rot_deg": 0.433,
-        "max_friction_ratio": 0.35504
+        "max_disp_mm": 0.4228,
+        "max_rot_deg": 0.322,
+        "max_friction_ratio": 0.2562
       },
       {
         "label": "+Tx",
         "held": true,
-        "max_disp_mm": 0.426,
-        "max_rot_deg": 0.406,
-        "max_friction_ratio": 0.33784
+        "max_disp_mm": 0.4107,
+        "max_rot_deg": 0.299,
+        "max_friction_ratio": 0.21769
       },
       {
         "label": "-Tx",
         "held": true,
-        "max_disp_mm": 0.4407,
-        "max_rot_deg": 0.486,
-        "max_friction_ratio": 0.35903
+        "max_disp_mm": 0.4145,
+        "max_rot_deg": 0.378,
+        "max_friction_ratio": 0.25866
       },
       {
         "label": "+Ty",
         "held": true,
-        "max_disp_mm": 0.4326,
-        "max_rot_deg": 0.431,
-        "max_friction_ratio": 0.35
+        "max_disp_mm": 0.4153,
+        "max_rot_deg": 0.324,
+        "max_friction_ratio": 0.23282
       },
       {
         "label": "-Ty",
         "held": true,
-        "max_disp_mm": 0.4344,
-        "max_rot_deg": 0.462,
-        "max_friction_ratio": 0.34752
+        "max_disp_mm": 0.4108,
+        "max_rot_deg": 0.356,
+        "max_friction_ratio": 0.22726
       },
       {
         "label": "+Tz",
         "held": true,
-        "max_disp_mm": 0.4272,
-        "max_rot_deg": 0.45,
-        "max_friction_ratio": 0.36034
+        "max_disp_mm": 0.3934,
+        "max_rot_deg": 0.341,
+        "max_friction_ratio": 0.22756
       },
       {
         "label": "-Tz",
         "held": true,
-        "max_disp_mm": 0.4394,
-        "max_rot_deg": 0.442,
-        "max_friction_ratio": 0.33773
+        "max_disp_mm": 0.4317,
+        "max_rot_deg": 0.336,
+        "max_friction_ratio": 0.23279
       }
     ],
     "notes": "2.5D grasp certifies planar wrenches (+-Fx, +-Fy, +-Tz); out-of-plane +-Fz/+-Tx/+-Ty rely on vertical friction."

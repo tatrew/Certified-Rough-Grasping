@@ -332,7 +332,8 @@ theorem norm_chuck_inv_le_cramer (u : Quad2) (hdet : (chuckMatrix u).det ≠ 0)
         rcases Int.units_eq_one_or (Equiv.Perm.sign σ) with h | h <;> simp [h]
       rw [hs]
       by_cases hσ : σ i = j
-      · rw [if_pos hσ, Finset.abs_prod, ← Finset.mul_prod_erase Finset.univ _ (Finset.mem_univ i)]
+      · rw [ite_eq_left_iff.2 (fun h => absurd hσ h), Finset.abs_prod,
+          ← Finset.mul_prod_erase Finset.univ _ (Finset.mem_univ i)]
         have hi : |N (σ i) i| = 1 := by simp [N, hσ]
         rw [hi, one_mul]
         have hprod : ∏ k ∈ Finset.univ.erase i, |N (σ k) k| ≤
@@ -343,7 +344,7 @@ theorem norm_chuck_inv_le_cramer (u : Quad2) (hdet : (chuckMatrix u).det ≠ 0)
           rw [hN]; exact hM (σ k) k
         have hcard : (Finset.univ.erase i : Finset (Fin 4)).card = 3 := by simp
         simpa [Finset.prod_const, hcard] using hprod
-      · rw [if_neg hσ]
+      · rw [ite_eq_right_iff.2 (fun h => absurd h hσ)]
         have hzero : ∏ k : Fin 4, N (σ k) k = 0 := by
           apply Finset.prod_eq_zero (Finset.mem_univ (σ.symm j))
           have hneq : σ.symm j ≠ i := fun heq => hσ (by rw [← heq, Equiv.apply_symm_apply])
@@ -394,9 +395,10 @@ theorem lemma_kinematic_picket_contraction
     (h_contr : 4 * C_L * lam ≤ 1 / 2)
     (h_rad : 8 * C_L * η ≤ h) :
     ∃ s : Vec 4, ‖s‖ ≤ 8 * C_L * η ∧ IsSquareQuad (fun k => C k (s k)) ∧
-      (∀ t : Vec 4, ‖t‖ ≤ 8 * C_L * η → IsSquareQuad (fun k => C k (t k)) → t = s) := by
+      (∀ t : Vec 4, ‖t‖ ≤ h → IsSquareQuad (fun k => C k (t k)) → t = s) := by
   set ρ : ℝ := 8 * C_L * η
   have hρ_nn : 0 ≤ ρ := by positivity
+  have hh_nn : 0 ≤ h := hρ_nn.trans h_rad
   set E : Fin 4 → ℝ → Pt2 := fun k s => C k s - Q k - s • u k
   set G : Vec 4 → Vec 4 := fun s => -(L_equiv.symm (chuckOp (fun k => E k (s k))))
   have hdecomp : ∀ s : Vec 4,
@@ -426,7 +428,7 @@ theorem lemma_kinematic_picket_contraction
         rw [this]
         exact eq_neg_of_add_eq_zero_right hF
       simp [G, h1, map_neg]
-  have hG_lip : ∀ s t : Vec 4, ‖s‖ ≤ ρ → ‖t‖ ≤ ρ →
+  have hG_lip : ∀ s t : Vec 4, ‖s‖ ≤ h → ‖t‖ ≤ h →
       ‖G s - G t‖ ≤ (1 / 2 : ℝ) * ‖s - t‖ := by
     intro s t hs ht
     have hsub : G s - G t = -(L_equiv.symm (chuckOp (fun k => E k (s k) - E k (t k)))) := by
@@ -439,8 +441,8 @@ theorem lemma_kinematic_picket_contraction
     rw [hsub, norm_neg]
     have hcoord : ∀ k, ‖E k (s k) - E k (t k)‖ ≤ lam * ‖s - t‖ := by
       intro k
-      have hsk : s k ∈ Set.Icc (-h) h := abs_le.1 (((norm_vec_le_iff hρ_nn).1 hs k).trans h_rad)
-      have htk : t k ∈ Set.Icc (-h) h := abs_le.1 (((norm_vec_le_iff hρ_nn).1 ht k).trans h_rad)
+      have hsk : s k ∈ Set.Icc (-h) h := abs_le.1 ((norm_vec_le_iff hh_nn).1 hs k)
+      have htk : t k ∈ Set.Icc (-h) h := abs_le.1 ((norm_vec_le_iff hh_nn).1 ht k)
       have hst : |s k - t k| ≤ ‖s - t‖ := by
         simpa [Real.norm_eq_abs, Pi.sub_apply] using norm_le_pi_norm (s - t) k
       exact (hELip k (s k) hsk (t k) htk).trans (mul_le_mul_of_nonneg_left hst hlam)
@@ -461,7 +463,7 @@ theorem lemma_kinematic_picket_contraction
       _ = ρ / 2 := by ring
   have hG_mem : ∀ s : Vec 4, ‖s‖ ≤ ρ → ‖G s‖ ≤ ρ := by
     intro s hs
-    have hdiff := hG_lip s 0 hs (by simpa using hρ_nn)
+    have hdiff := hG_lip s 0 (hs.trans h_rad) (by simpa using hh_nn)
     simp only [sub_zero] at hdiff
     calc ‖G s‖ = ‖(G s - G 0) + G 0‖ := by abel_nf
       _ ≤ ‖G s - G 0‖ + ‖G 0‖ := norm_add_le _ _
@@ -483,19 +485,18 @@ theorem lemma_kinematic_picket_contraction
     refine ⟨by change (1 / 2 : ℝ) < 1; norm_num, LipschitzWith.of_dist_le_mul (fun x y => ?_)⟩
     change dist (G x.1) (G y.1) ≤ (1 / 2 : ℝ) * dist x.1 y.1
     rw [dist_eq_norm, dist_eq_norm]
-    exact hG_lip x.1 y.1 (hB_mem x) (hB_mem y)
+    exact hG_lip x.1 y.1 ((hB_mem x).trans h_rad) ((hB_mem y).trans h_rad)
   let x0 : Ball := ⟨0, by simp [Ball, Metric.mem_closedBall, hρ_nn]⟩
   have : Nonempty Ball := ⟨x0⟩
   obtain ⟨x_star, hx_fix, _, _⟩ := hGB_contr.exists_fixedPoint x0 (edist_ne_top _ _)
-  refine ⟨x_star.1, hB_mem x_star, (hfix_iff x_star.1).1 (congrArg Subtype.val hx_fix), ?_⟩
+  have hx_eq : G x_star.1 = x_star.1 := congrArg Subtype.val hx_fix
+  refine ⟨x_star.1, hB_mem x_star, (hfix_iff x_star.1).1 hx_eq, ?_⟩
   intro t ht hFt
-  let xt : Ball := ⟨t, by
-    change t ∈ Metric.closedBall (0 : Vec 4) ρ
-    rw [Metric.mem_closedBall, dist_zero_right]
-    exact ht⟩
-  have hxt_fix : Function.IsFixedPt GB xt := Subtype.ext ((hfix_iff t).2 hFt)
-  exact congrArg Subtype.val
-    ((hGB_contr.fixedPoint_unique hxt_fix).trans (hGB_contr.fixedPoint_unique hx_fix).symm)
+  have ht_fix : G t = t := (hfix_iff t).2 hFt
+  have hdist := hG_lip t x_star.1 ht ((hB_mem x_star).trans h_rad)
+  rw [ht_fix, hx_eq] at hdist
+  have hzero : ‖t - x_star.1‖ = 0 := le_antisymm (by linarith) (norm_nonneg _)
+  exact sub_eq_zero.1 (norm_eq_zero.1 hzero)
 
 /-- Helper converting `|s k| ≤ ρ ≤ h` and remainder bounds into an `ℓ∞` contact drift bound. -/
 lemma picket_contact_drift_le
@@ -579,7 +580,7 @@ theorem certified_kinematic_and_formClosure_grasp
       ((n_arc k s).1 - (n₀ k).1) ^ 2 + ((n_arc k s).2 - (n₀ k).2) ^ 2 ≤ δ_n ^ 2) :
     ∃ s : Vec 4, ‖s‖ ≤ 8 * C_L * η ∧
       IsSquareQuad (fun k => C k (s k)) ∧
-      (∀ t : Vec 4, ‖t‖ ≤ 8 * C_L * η → IsSquareQuad (fun k => C k (t k)) → t = s) ∧
+      (∀ t : Vec 4, ‖t‖ ≤ h → IsSquareQuad (fun k => C k (t k)) → t = s) ∧
       HasQualityQ1 (fun k => wrench2D (C k (s k)) (n_arc k (s k))) (lam_min / (4 * C₀)) ∧
       HasQualityQ1_L2 (fun k => wrench2D (C k (s k)) (n_arc k (s k))) (lam_min / (4 * C₀)) ∧
       HasFormClosure (fun k => wrench2D (C k (s k)) (n_arc k (s k))) := by
@@ -643,7 +644,7 @@ theorem certified_kinematic_and_coulomb_grasp
       ((n_arc k s).1 - (n₀ k).1) ^ 2 + ((n_arc k s).2 - (n₀ k).2) ^ 2 ≤ δ_n ^ 2) :
     ∃ s : Vec 4, ‖s‖ ≤ 8 * C_L * η ∧
       IsSquareQuad (fun k => C k (s k)) ∧
-      (∀ t : Vec 4, ‖t‖ ≤ 8 * C_L * η → IsSquareQuad (fun k => C k (t k)) → t = s) ∧
+      (∀ t : Vec 4, ‖t‖ ≤ h → IsSquareQuad (fun k => C k (t k)) → t = s) ∧
       HasQualityQ1
         (fun j => wrench2D (C (idx j) (s (idx j))) (coneRay2D (n_arc (idx j) (s (idx j))) (ray_s j) μ_min))
         (lam_min / (4 * C₀)) ∧
@@ -737,11 +738,18 @@ theorem hasFDerivAt_quarticShear (c₁ c₂ : ℝ) (p : Pt2) :
     rw [hclm] at hadd; exact hadd
   exact hu.prodMk hv
 
+/-- Area preservation: the `2 × 2` Jacobian determinant of `quarticShearDPhi c₁ c₂ p` is identically `1`. -/
+theorem det_quarticShearDPhi_eq_one (c₁ c₂ : ℝ) (p : Pt2) :
+    let dΦ := quarticShearDPhi c₁ c₂ p
+    (dΦ (1, 0)).1 * (dΦ (0, 1)).2 - (dΦ (0, 1)).1 * (dΦ (1, 0)).2 = 1 := by
+  simp [quarticShearDPhi]
+  ring
+
 /-- Nominal unit-square 4-jaw vertices `(1, 0), (0, 1), (-1, 0), (0, -1)`. -/
 def unitSquareQ : Quad2 := ![(1, 0), (0, 1), (-1, 0), (0, -1)]
 
 lemma unitSquareQ_isSquare : IsSquareQuad unitSquareQ := by
-  ext i; fin_cases i <;> simp [IsSquareQuad, chuckOp, chuckLinMap, chuckFun, unitSquareQ]
+  ext i; fin_cases i <;> simp [chuckOp, chuckLinMap, chuckFun, unitSquareQ]
 
 /-- `quarticShear c₁ c₂` fixes every vertex of `unitSquareQ` for all `(c₁, c₂)`. -/
 theorem quarticShear_fixes_unitSquare (c₁ c₂ : ℝ) (k : Fin 4) :
@@ -755,9 +763,15 @@ def quarticShearTangents (c₁ c₂ : ℝ) : Quad2 :=
 theorem quarticShearDPhi_at_unitSquare (c₁ c₂ : ℝ) (k : Fin 4) :
     quarticShearDPhi c₁ c₂ (unitSquareQ k) (unitSquareQ k) = quarticShearTangents c₁ c₂ k := by
   fin_cases k
-  · apply Prod.ext <;> simp [quarticShearDPhi, unitSquareQ, quarticShearTangents] <;> ring
-  · apply Prod.ext <;> simp [quarticShearDPhi, unitSquareQ, quarticShearTangents] <;> ring
-  · apply Prod.ext <;> simp [quarticShearDPhi, unitSquareQ, quarticShearTangents] <;> ring
+  · apply Prod.ext
+    · simp [quarticShearDPhi, unitSquareQ, quarticShearTangents]
+    · simp [quarticShearDPhi, unitSquareQ, quarticShearTangents]; ring
+  · apply Prod.ext
+    · simp [quarticShearDPhi, unitSquareQ, quarticShearTangents]; ring
+    · simp [quarticShearDPhi, unitSquareQ, quarticShearTangents]
+  · apply Prod.ext
+    · simp [quarticShearDPhi, unitSquareQ, quarticShearTangents]
+    · simp [quarticShearDPhi, unitSquareQ, quarticShearTangents]; ring
   · apply Prod.ext
     · simp [quarticShearDPhi, unitSquareQ, quarticShearTangents]; ring
     · simp [quarticShearDPhi, unitSquareQ, quarticShearTangents]; left; right; ring
@@ -818,7 +832,7 @@ theorem benchmark5a_boss1_4jaw_picket_grasp
         (1 / 200000 : ℝ) ^ 2) :
     ∃ s : Vec 4, ‖s‖ ≤ 8 * (499 / 64 : ℝ) * (1 / 200000000) ∧
       IsSquareQuad (fun k => C k (s k)) ∧
-      (∀ t : Vec 4, ‖t‖ ≤ 8 * (499 / 64 : ℝ) * (1 / 200000000) →
+      (∀ t : Vec 4, ‖t‖ ≤ (1 / 100000 : ℝ) →
         IsSquareQuad (fun k => C k (t k)) → t = s) ∧
       HasQualityQ1 (fun k => wrench2D (C k (s k)) (n_arc k (s k))) (1 / 1252) ∧
       HasQualityQ1_L2 (fun k => wrench2D (C k (s k)) (n_arc k (s k))) (1 / 1252) ∧
@@ -856,7 +870,7 @@ theorem benchmark5a_boss1_4jaw_picket_grasp
   have hQ_rad : ∀ j, (unitSquareQ j).1 ^ 2 + (unitSquareQ j).2 ^ 2 ≤ (1 : ℝ) ^ 2 := by
     intro j; fin_cases j <;> simp [unitSquareQ]
   have hu_bound : ∀ j, ‖quarticShearTangents 4 1 j‖ ≤ (8 : ℝ) := by
-    intro j; fin_cases j <;> simp [quarticShearTangents, norm_pt2_eq] <;> norm_num
+    intro j; fin_cases j <;> simp [quarticShearTangents] <;> norm_num
   have hres := certified_kinematic_and_formClosure_grasp
     unitSquareQ (quarticShearTangents 4 1) (fun j => ((bm5a_n0Q j).1, (bm5a_n0Q j).2))
     unitSquareQ_isSquare (matQToR bm5a_BLQ) (matQToR bm5a_BWQ) hLB hWB
@@ -918,7 +932,7 @@ theorem benchmark5b_pythShear_4jaw_unit_normal_grasp
         (1 / 2000 : ℝ) ^ 2) :
     ∃ s : Vec 4, ‖s‖ ≤ 8 * (147 / 64 : ℝ) * (1 / 100000) ∧
       IsSquareQuad (fun k => C k (s k)) ∧
-      (∀ t : Vec 4, ‖t‖ ≤ 8 * (147 / 64 : ℝ) * (1 / 100000) →
+      (∀ t : Vec 4, ‖t‖ ≤ (1 / 1000 : ℝ) →
         IsSquareQuad (fun k => C k (t k)) → t = s) ∧
       HasQualityQ1 (fun k => wrench2D (C k (s k)) (n_arc k (s k))) (9 / 1076) ∧
       HasQualityQ1_L2 (fun k => wrench2D (C k (s k)) (n_arc k (s k))) (9 / 1076) ∧
@@ -957,7 +971,7 @@ theorem benchmark5b_pythShear_4jaw_unit_normal_grasp
   have hQ_rad : ∀ j, (unitSquareQ j).1 ^ 2 + (unitSquareQ j).2 ^ 2 ≤ (1 : ℝ) ^ 2 := by
     intro j; fin_cases j <;> simp [unitSquareQ]
   have hu_bound : ∀ j, ‖quarticShearTangents (2 / 3) (2 / 3) j‖ ≤ (4 / 3 : ℝ) := by
-    intro j; fin_cases j <;> simp [quarticShearTangents, norm_pt2_eq] <;> norm_num
+    intro j; fin_cases j <;> simp [quarticShearTangents] <;> norm_num
   have hres := certified_kinematic_and_formClosure_grasp
     unitSquareQ (quarticShearTangents (2 / 3) (2 / 3)) (fun j => ((bm5b_n0Q j).1, (bm5b_n0Q j).2))
     unitSquareQ_isSquare (matQToR bm5b_BLQ) (matQToR bm5b_BWQ) hLB hWB
@@ -1116,7 +1130,7 @@ theorem benchmark5b_pythShear_C1_coupled_grasp
     ∃ s : Vec 4, ‖s‖ ≤ 8 * (147 / 64 : ℝ) * (1 / 100000) ∧
       IsSquareQuad (fun k => C k (s k)) ∧
       (1 : ℝ) ≤ ((C 1 (s 1)).1 - (C 0 (s 0)).1) ^ 2 + ((C 1 (s 1)).2 - (C 0 (s 0)).2) ^ 2 ∧
-      (∀ t : Vec 4, ‖t‖ ≤ 8 * (147 / 64 : ℝ) * (1 / 100000) →
+      (∀ t : Vec 4, ‖t‖ ≤ (1 / 1000 : ℝ) →
         IsSquareQuad (fun k => C k (t k)) → t = s) ∧
       (∀ k, (n_geom k (s k)).1 ^ 2 + (n_geom k (s k)).2 ^ 2 = 1) ∧
       (∀ k, (C' k (s k)).1 * (n_geom k (s k)).1 + (C' k (s k)).2 * (n_geom k (s k)).2 = 0) ∧
@@ -1207,7 +1221,7 @@ theorem benchmark5b_pythShear_C1_coupled_grasp
   have hdrift_k : ∀ k : Fin 4, ‖C k (s k) - unitSquareQ k‖ ≤ (1 / 1000 : ℝ) := by
     intro k
     have hu_le : ‖u k‖ ≤ (4 / 3 : ℝ) := by
-      fin_cases k <;> simp [u, quarticShearTangents, norm_pt2_eq] <;> norm_num
+      fin_cases k <;> simp [u, quarticShearTangents] <;> norm_num
     have hd := picket_contact_drift_le hu_le (by norm_num : (0 : ℝ) ≤ 1 / 100)
       (by norm_num : (0 : ℝ) ≤ 8 * (147 / 64) * (1 / 100000)) (by norm_num)
       ((norm_vec_le_iff (by norm_num)).1 hs_norm k) (hE0 k) (hELip k)
@@ -1259,7 +1273,7 @@ theorem benchmark5c_pythShear_4jaw_coulomb_grasp
         (1 / 400 : ℝ) ^ 2) :
     ∃ s : Vec 4, ‖s‖ ≤ 8 * (147 / 64 : ℝ) * (1 / 20000) ∧
       IsSquareQuad (fun k => C k (s k)) ∧
-      (∀ t : Vec 4, ‖t‖ ≤ 8 * (147 / 64 : ℝ) * (1 / 20000) →
+      (∀ t : Vec 4, ‖t‖ ≤ (1 / 1000 : ℝ) →
         IsSquareQuad (fun k => C k (t k)) → t = s) ∧
       HasQualityQ1
         (fun j => wrench2D (C (bm5c_idx j) (s (bm5c_idx j)))
@@ -1311,7 +1325,7 @@ theorem benchmark5c_pythShear_4jaw_coulomb_grasp
   have hQ_rad : ∀ j, (unitSquareQ j).1 ^ 2 + (unitSquareQ j).2 ^ 2 ≤ (1 : ℝ) ^ 2 := by
     intro j; fin_cases j <;> simp [unitSquareQ]
   have hu_bound : ∀ j, ‖quarticShearTangents (2 / 3) (2 / 3) j‖ ≤ (4 / 3 : ℝ) := by
-    intro j; fin_cases j <;> simp [quarticShearTangents, norm_pt2_eq] <;> norm_num
+    intro j; fin_cases j <;> simp [quarticShearTangents] <;> norm_num
   have hres := certified_kinematic_and_coulomb_grasp
     unitSquareQ (quarticShearTangents (2 / 3) (2 / 3))
     (fun j => ((bm5b_n0Q j).1, (bm5b_n0Q j).2))
@@ -1328,5 +1342,338 @@ theorem benchmark5c_pythShear_4jaw_coulomb_grasp
   have hq : ((3 : ℝ) / 16) / (4 * (135 / 112)) = 7 / 180 := by norm_num
   rw [hq] at hres
   exact hres
+
+/-! #### Benchmark 5b-concrete: Direct `C¹`-Coupled Instantiation on `quarticShear (2/3) (2/3)` -/
+
+/-- Radial pushed-forward arcs of the Pythagorean quartic shear `Φ_{2/3, 2/3}((1 + s) Q_k)`. -/
+noncomputable def pythShearArc (k : Fin 4) (s : ℝ) : Pt2 :=
+  quarticShear (2 / 3) (2 / 3) ((1 + s) * (unitSquareQ k).1, (1 + s) * (unitSquareQ k).2)
+
+/-- Exact analytic derivative `d/ds [pythShearArc k s]`. -/
+noncomputable def pythShearArcDeriv (k : Fin 4) (s : ℝ) : Pt2 :=
+  let u := (2 / 3 : ℝ) * ((1 + s) ^ 4 - (1 + s) ^ 2)
+  let du := (2 / 3 : ℝ) * (4 * (1 + s) ^ 3 - 2 * (1 + s))
+  let dv := (2 / 3 : ℝ) * (4 * u ^ 3 - 2 * u) * du
+  match k with
+  | ⟨0, _⟩ => (1, du)
+  | ⟨1, _⟩ => (du, 1 + dv)
+  | ⟨2, _⟩ => (-1, du)
+  | ⟨3, _⟩ => (du, -1 + dv)
+
+private lemma hasDerivAt_pythShearArc (k : Fin 4) (s : ℝ) :
+    HasDerivAt (fun x => (pythShearArc k x).1) (pythShearArcDeriv k s).1 s ∧
+    HasDerivAt (fun x => (pythShearArc k x).2) (pythShearArcDeriv k s).2 s := by
+  have h1s : HasDerivAt (fun x : ℝ => 1 + x) 1 s := (hasDerivAt_id s).const_add (1 : ℝ)
+  have hu : HasDerivAt (fun x : ℝ => (2 / 3 : ℝ) * ((1 + x) ^ 4 - (1 + x) ^ 2))
+      ((2 / 3 : ℝ) * (4 * (1 + s) ^ 3 - 2 * (1 + s))) s := by
+    have h := ((h1s.pow 4).sub (h1s.pow 2)).const_mul (2 / 3 : ℝ)
+    convert h using 1
+    ring
+  fin_cases k <;> dsimp only
+  · constructor
+    · convert h1s using 1
+      · ext x; simp [pythShearArc, quarticShear, unitSquareQ]
+      · rfl
+    · convert hu using 1
+      · ext x; simp [pythShearArc, quarticShear, unitSquareQ]
+      · rfl
+  · constructor
+    · convert hu using 1
+      · ext x; simp [pythShearArc, quarticShear, unitSquareQ]
+      · rfl
+    · have hv := h1s.add (((hu.pow 4).sub (hu.pow 2)).const_mul (2 / 3 : ℝ))
+      convert hv using 1
+      · ext x; simp [pythShearArc, quarticShear, unitSquareQ]
+      · dsimp [pythShearArcDeriv]; ring
+  · constructor
+    · convert h1s.neg using 1
+      · ext x; simp [pythShearArc, quarticShear, unitSquareQ]
+      · rfl
+    · convert hu using 1
+      · ext x; simp [pythShearArc, quarticShear, unitSquareQ]; ring
+      · rfl
+  · constructor
+    · convert hu using 1
+      · ext x; simp [pythShearArc, quarticShear, unitSquareQ]; ring
+      · rfl
+    · have hv := h1s.neg.add (((hu.pow 4).sub (hu.pow 2)).const_mul (2 / 3 : ℝ))
+      convert hv using 1
+      · ext x; simp [pythShearArc, quarticShear, unitSquareQ]; ring
+      · dsimp [pythShearArcDeriv]; ring
+
+private lemma pythShearArcDeriv_sub_le (k : Fin 4) (s : ℝ)
+    (hs : s ∈ Set.Icc (-(1 / 50000 : ℝ)) (1 / 50000)) :
+    ((pythShearArcDeriv k s).1 - (quarticShearTangents (2 / 3) (2 / 3) k).1) ^ 2 +
+    ((pythShearArcDeriv k s).2 - (quarticShearTangents (2 / 3) (2 / 3) k).2) ^ 2 ≤
+      (1 / 5000 : ℝ) ^ 2 := by
+  have hs1 : -(1 / 50000 : ℝ) ≤ s := hs.1
+  have hs2 : s ≤ 1 / 50000 := hs.2
+  set uval : ℝ := (2 / 3 : ℝ) * ((1 + s) ^ 4 - (1 + s) ^ 2)
+  set duval : ℝ := (2 / 3 : ℝ) * (4 * (1 + s) ^ 3 - 2 * (1 + s))
+  have hdu_diff : |duval - 4 / 3| ≤ 1 / 7000 := by
+    have hfac : duval - 4 / 3 = (2 / 3 : ℝ) * s * (10 + 12 * s + 4 * s ^ 2) := by
+      dsimp only [duval]; ring
+    rw [hfac, abs_le]
+    have hs_sq : 0 ≤ s ^ 2 := sq_nonneg s
+    have hs_sq_le : s ^ 2 ≤ (1 / 50000 : ℝ) ^ 2 := by nlinarith
+    constructor <;> nlinarith
+  have hdu_abs : |duval| ≤ 3 / 2 := by
+    have h1 := abs_le.1 hdu_diff; rw [abs_le]; constructor <;> linarith
+  have hu_abs : |uval| ≤ 1 / 25000 := by
+    have hfac : uval = (2 / 3 : ℝ) * s * (1 + s) ^ 2 * (2 + s) := by
+      dsimp only [uval]; ring
+    rw [hfac, abs_le]
+    have h1s_sq : (1 + s) ^ 2 ≤ (50001 / 50000 : ℝ) ^ 2 := by nlinarith
+    have h1s_lo : (49999 / 50000 : ℝ) ^ 2 ≤ (1 + s) ^ 2 := by nlinarith
+    constructor <;> nlinarith
+  have hdv_abs : |(2 / 3 : ℝ) * (4 * uval ^ 3 - 2 * uval) * duval| ≤ 1 / 10000 := by
+    have hu1 := abs_le.1 hu_abs
+    have hu_sq : uval ^ 2 ≤ (1 / 25000 : ℝ) ^ 2 := by nlinarith
+    have hpoly : |4 * uval ^ 3 - 2 * uval| ≤ 1 / 10000 := by
+      have hfac : 4 * uval ^ 3 - 2 * uval = uval * (4 * uval ^ 2 - 2) := by ring
+      rw [hfac, abs_mul]
+      have h2 : |4 * uval ^ 2 - 2| ≤ 2 := by
+        rw [abs_le]; constructor <;> nlinarith [sq_nonneg uval]
+      calc |uval| * |4 * uval ^ 2 - 2| ≤ (1 / 25000) * 2 :=
+            mul_le_mul hu_abs h2 (abs_nonneg _) (by norm_num)
+        _ ≤ 1 / 10000 := by norm_num
+    rw [abs_mul, abs_mul, abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 2 / 3)]
+    calc (2 / 3 : ℝ) * |4 * uval ^ 3 - 2 * uval| * |duval|
+        ≤ (2 / 3 : ℝ) * (1 / 10000) * (3 / 2) :=
+          mul_le_mul (mul_le_mul_of_nonneg_left hpoly (by norm_num)) hdu_abs (abs_nonneg _) (by norm_num)
+      _ = 1 / 10000 := by norm_num
+  have hdu_sq : (duval - 4 / 3) ^ 2 ≤ (1 / 7000 : ℝ) ^ 2 := by
+    rw [← sq_abs (duval - 4 / 3)]
+    exact pow_le_pow_left₀ (abs_nonneg _) hdu_diff 2
+  have hdv_sq : ((2 / 3 : ℝ) * (4 * uval ^ 3 - 2 * uval) * duval) ^ 2 ≤ (1 / 10000 : ℝ) ^ 2 := by
+    rw [← sq_abs ((2 / 3 : ℝ) * (4 * uval ^ 3 - 2 * uval) * duval)]
+    exact pow_le_pow_left₀ (abs_nonneg _) hdv_abs 2
+  fin_cases k
+  · change (1 - 1) ^ 2 + (duval - 2 * (2 / 3)) ^ 2 ≤ (1 / 5000 : ℝ) ^ 2
+    have h1 : duval - 2 * (2 / 3) = duval - 4 / 3 := by ring
+    rw [h1]; nlinarith
+  · change (duval - 2 * (2 / 3)) ^ 2 + (1 + (2 / 3) * (4 * uval ^ 3 - 2 * uval) * duval - 1) ^ 2 ≤
+      (1 / 5000 : ℝ) ^ 2
+    have h1 : duval - 2 * (2 / 3) = duval - 4 / 3 := by ring
+    have h2 : 1 + (2 / 3) * (4 * uval ^ 3 - 2 * uval) * duval - 1 =
+        (2 / 3) * (4 * uval ^ 3 - 2 * uval) * duval := by ring
+    rw [h1, h2]; nlinarith
+  · change (-1 - -1) ^ 2 + (duval - 2 * (2 / 3)) ^ 2 ≤ (1 / 5000 : ℝ) ^ 2
+    have h1 : duval - 2 * (2 / 3) = duval - 4 / 3 := by ring
+    rw [h1]; nlinarith
+  · change (duval - 2 * (2 / 3)) ^ 2 + (-1 + (2 / 3) * (4 * uval ^ 3 - 2 * uval) * duval - -1) ^ 2 ≤
+      (1 / 5000 : ℝ) ^ 2
+    have h1 : duval - 2 * (2 / 3) = duval - 4 / 3 := by ring
+    have h2 : -1 + (2 / 3) * (4 * uval ^ 3 - 2 * uval) * duval - -1 =
+        (2 / 3) * (4 * uval ^ 3 - 2 * uval) * duval := by ring
+    rw [h1, h2]; nlinarith
+
+/-- **Benchmark 5b-concrete (Direct `C¹`-Coupled Form-Closure on `quarticShear (2/3) (2/3)` + `δC`)**:
+Unlike the abstract `C¹` wrapper `benchmark5b_pythShear_C1_coupled_grasp` (whose `[-1/1000, 1/1000]`
+interval is wider than `quarticShear`'s own curvature drift), this theorem instantiates the **actual**
+pushed-forward Pythagorean quartic-shear curves `C k s = pythShearArc k s + δC k s` on
+`[-1/50000, 1/50000]` for **ANY** `C¹` perturbation `(δC, δC')` with `‖δC k 0‖ ≤ 1/10⁶` and
+`‖δC' k s‖₂ ≤ 1/5000` (in particular `δC = 0`!), proving unique non-degenerate 4-jaw square contact,
+exact orthogonality of the geometric unit normal to `C'`, and strict frictionless form-closure
+with `Q₁ ≥ 9/1076`. -/
+theorem benchmark5b_quarticShear_concrete_C1_grasp
+    (δC δC' : Fin 4 → ℝ → Pt2)
+    (hδ0 : ∀ k, ‖δC k 0‖ ≤ (1 / 1000000 : ℝ))
+    (hδderiv : ∀ k, ∀ s ∈ Set.Icc (-(1 / 50000 : ℝ)) (1 / 50000),
+      HasDerivAt (fun x => (δC k x).1) (δC' k s).1 s ∧
+      HasDerivAt (fun x => (δC k x).2) (δC' k s).2 s)
+    (hδtan : ∀ k, ∀ s ∈ Set.Icc (-(1 / 50000 : ℝ)) (1 / 50000),
+      (δC' k s).1 ^ 2 + (δC' k s).2 ^ 2 ≤ (1 / 5000 : ℝ) ^ 2) :
+    let C : Fin 4 → ℝ → Pt2 := fun k s =>
+      ((pythShearArc k s).1 + (δC k s).1, (pythShearArc k s).2 + (δC k s).2)
+    let C' : Fin 4 → ℝ → Pt2 := fun k s =>
+      ((pythShearArcDeriv k s).1 + (δC' k s).1, (pythShearArcDeriv k s).2 + (δC' k s).2)
+    let σ : Fin 4 → ℝ := ![1, -1, -1, 1]
+    let n_geom : Fin 4 → ℝ → Pt2 := fun k s =>
+      let r := Real.sqrt ((C' k s).1 ^ 2 + (C' k s).2 ^ 2)
+      (σ k * (-(C' k s).2) / r, σ k * (C' k s).1 / r)
+    ∃ s : Vec 4, ‖s‖ ≤ 8 * (147 / 64 : ℝ) * (1 / 1000000) ∧
+      IsSquareQuad (fun k => C k (s k)) ∧
+      (1 : ℝ) ≤ ((C 1 (s 1)).1 - (C 0 (s 0)).1) ^ 2 + ((C 1 (s 1)).2 - (C 0 (s 0)).2) ^ 2 ∧
+      (∀ t : Vec 4, ‖t‖ ≤ (1 / 50000 : ℝ) →
+        IsSquareQuad (fun k => C k (t k)) → t = s) ∧
+      (∀ k, (n_geom k (s k)).1 ^ 2 + (n_geom k (s k)).2 ^ 2 = 1) ∧
+      (∀ k, (C' k (s k)).1 * (n_geom k (s k)).1 + (C' k (s k)).2 * (n_geom k (s k)).2 = 0) ∧
+      HasQualityQ1 (fun k => wrench2D (C k (s k)) (n_geom k (s k))) (9 / 1076) ∧
+      HasQualityQ1_L2 (fun k => wrench2D (C k (s k)) (n_geom k (s k))) (9 / 1076) ∧
+      HasFormClosure (fun k => wrench2D (C k (s k)) (n_geom k (s k))) := by
+  intro C C' σ n_geom
+  let u : Quad2 := quarticShearTangents (2 / 3) (2 / 3)
+  have hu_norm : ∀ k, (u k).1 ^ 2 + (u k).2 ^ 2 = (5 / 3 : ℝ) ^ 2 := by
+    intro k; fin_cases k <;> simp [u, quarticShearTangents] <;> norm_num
+  have hshear0 : ∀ k : Fin 4, pythShearArc k 0 = unitSquareQ k := by
+    intro k
+    have h := quarticShear_fixes_unitSquare (2 / 3) (2 / 3) k
+    simpa [pythShearArc] using h
+  have hE0 : ∀ k, ‖C k 0 - unitSquareQ k‖ ≤ (1 / 1000000 : ℝ) := by
+    intro k
+    have hsub : C k 0 - unitSquareQ k = δC k 0 := by
+      have h0 := hshear0 k
+      apply Prod.ext
+      · change (pythShearArc k 0).1 + (δC k 0).1 - (unitSquareQ k).1 = (δC k 0).1
+        rw [h0]; ring
+      · change (pythShearArc k 0).2 + (δC k 0).2 - (unitSquareQ k).2 = (δC k 0).2
+        rw [h0]; ring
+    rw [hsub]; exact hδ0 k
+  -- Combine `pythShearArcDeriv_sub_le` (`≤ 1/5000`) and `hδtan` (`≤ 1/5000`) into `‖C' - u‖₂ ≤ 1/2500`
+  have htan : ∀ k, ∀ s ∈ Set.Icc (-(1 / 50000 : ℝ)) (1 / 50000),
+      ((C' k s).1 - (u k).1) ^ 2 + ((C' k s).2 - (u k).2) ^ 2 ≤ (1 / 2500 : ℝ) ^ 2 := by
+    intro k s hs
+    have h1 := pythShearArcDeriv_sub_le k s hs
+    have h2 := hδtan k s hs
+    have hsplit1 : (C' k s).1 - (u k).1 = ((pythShearArcDeriv k s).1 - (u k).1) + (δC' k s).1 := by
+      dsimp only [C']; ring
+    have hsplit2 : (C' k s).2 - (u k).2 = ((pythShearArcDeriv k s).2 - (u k).2) + (δC' k s).2 := by
+      dsimp only [C']; ring
+    rw [hsplit1, hsplit2]
+    nlinarith [sq_nonneg (((pythShearArcDeriv k s).1 - (u k).1) - (δC' k s).1),
+      sq_nonneg (((pythShearArcDeriv k s).2 - (u k).2) - (δC' k s).2)]
+  have hderiv : ∀ k, ∀ s ∈ Set.Icc (-(1 / 50000 : ℝ)) (1 / 50000),
+      HasDerivAt (fun x => (C k x).1) (C' k s).1 s ∧
+      HasDerivAt (fun x => (C k x).2) (C' k s).2 s := fun k s hs =>
+    ⟨(hasDerivAt_pythShearArc k s).1.add (hδderiv k s hs).1,
+     (hasDerivAt_pythShearArc k s).2.add (hδderiv k s hs).2⟩
+  have hELip : ∀ k, ∀ s ∈ Set.Icc (-(1 / 50000 : ℝ)) (1 / 50000),
+      ∀ t ∈ Set.Icc (-(1 / 50000 : ℝ)) (1 / 50000),
+      ‖(C k s - unitSquareQ k - s • u k) - (C k t - unitSquareQ k - t • u k)‖ ≤
+        (1 / 100 : ℝ) * |s - t| := by
+    intro k s hs t ht
+    rw [norm_pt2_eq]
+    have hfst : |((C k s - unitSquareQ k - s • u k) - (C k t - unitSquareQ k - t • u k)).1| ≤
+        (1 / 2500 : ℝ) * |s - t| := by
+      refine lip_of_hasDerivAt_Icc
+        (f := fun r => (C k r).1 - (unitSquareQ k).1 - r * (u k).1)
+        (f' := fun r => (C' k r).1 - (u k).1) (by norm_num) ?_ ?_ hs ht
+      · intro x hx
+        have h1 : HasDerivAt (fun r : ℝ => ((C k r).1 - (unitSquareQ k).1) - r * (u k).1)
+            ((C' k x).1 - 1 * (u k).1) x :=
+          ((hderiv k x hx).1.sub_const (unitSquareQ k).1).sub
+            ((hasDerivAt_id x).mul_const (u k).1)
+        exact h1.congr_deriv (by ring)
+      · intro x hx
+        have hx' := htan k x hx
+        have : |(C' k x).1 - (u k).1| ^ 2 ≤ (1 / 2500 : ℝ) ^ 2 := by
+          rw [sq_abs]; nlinarith [sq_nonneg ((C' k x).2 - (u k).2)]
+        nlinarith [abs_nonneg ((C' k x).1 - (u k).1)]
+    have hsnd : |((C k s - unitSquareQ k - s • u k) - (C k t - unitSquareQ k - t • u k)).2| ≤
+        (1 / 2500 : ℝ) * |s - t| := by
+      refine lip_of_hasDerivAt_Icc
+        (f := fun r => (C k r).2 - (unitSquareQ k).2 - r * (u k).2)
+        (f' := fun r => (C' k r).2 - (u k).2) (by norm_num) ?_ ?_ hs ht
+      · intro x hx
+        have h1 : HasDerivAt (fun r : ℝ => ((C k r).2 - (unitSquareQ k).2) - r * (u k).2)
+            ((C' k x).2 - 1 * (u k).2) x :=
+          ((hderiv k x hx).2.sub_const (unitSquareQ k).2).sub
+            ((hasDerivAt_id x).mul_const (u k).2)
+        exact h1.congr_deriv (by ring)
+      · intro x hx
+        have hx' := htan k x hx
+        have : |(C' k x).2 - (u k).2| ^ 2 ≤ (1 / 2500 : ℝ) ^ 2 := by
+          rw [sq_abs]; nlinarith [sq_nonneg ((C' k x).1 - (u k).1)]
+        nlinarith [abs_nonneg ((C' k x).2 - (u k).2)]
+    have hstep : (1 / 2500 : ℝ) * |s - t| ≤ (1 / 100 : ℝ) * |s - t| := by
+      nlinarith [abs_nonneg (s - t)]
+    exact max_le (hfst.trans hstep) (hsnd.trans hstep)
+  have hnom : ∀ k : Fin 4,
+      (σ k * (-(u k).2) / (5 / 3 : ℝ), σ k * (u k).1 / (5 / 3 : ℝ)) =
+        (((bm5b_n0Q k).1 : ℝ), ((bm5b_n0Q k).2 : ℝ)) := by
+    intro k; fin_cases k <;> apply Prod.ext <;>
+      simp [σ, u, quarticShearTangents, bm5b_n0Q] <;> norm_num
+  have hgeom : ∀ k, ∀ s ∈ Set.Icc (-(1 / 50000 : ℝ)) (1 / 50000),
+      (n_geom k s).1 ^ 2 + (n_geom k s).2 ^ 2 = 1 ∧
+      (C' k s).1 * (n_geom k s).1 + (C' k s).2 * (n_geom k s).2 = 0 ∧
+      ((n_geom k s).1 - (bm5b_n0Q k).1) ^ 2 + ((n_geom k s).2 - (bm5b_n0Q k).2) ^ 2 ≤
+        (1 / 2000 : ℝ) ^ 2 := by
+    intro k s hs
+    have hσ_sq : (σ k) ^ 2 = 1 := by fin_cases k <;> simp [σ]
+    have hnb := unitNormal_sub_le_of_tangent_sub (u k) (C' k s) hσ_sq
+      (by norm_num : (0 : ℝ) ≤ 1 / 2500)
+      (by rw [hu_norm k]; norm_num) (htan k s hs)
+      (by rw [hu_norm k]; norm_num)
+    refine ⟨hnb.1, hnb.2.1, ?_⟩
+    have h3 := hnb.2.2
+    rw [hu_norm k, Real.sqrt_sq (by norm_num : (0 : ℝ) ≤ 5 / 3)] at h3
+    have h1 := congrArg Prod.fst (hnom k)
+    have h2 := congrArg Prod.snd (hnom k)
+    dsimp only at h1 h2 h3
+    rw [h1, h2] at h3
+    have hnum : (2 * (1 / 2500 : ℝ) / (5 / 3)) ^ 2 ≤ (1 / 2000 : ℝ) ^ 2 := by norm_num
+    exact h3.trans hnum
+  have hu_eq : (fun k => (((bm5b_uQ k).1 : ℝ), ((bm5b_uQ k).2 : ℝ))) = u := by
+    ext k <;> fin_cases k <;> simp [bm5b_uQ, u, quarticShearTangents] <;> norm_num
+  have hLB : chuckMatrix u * matQToR bm5b_BLQ = 1 := by
+    have hq : chuckMatrixQ bm5b_uQ * bm5b_BLQ = 1 := by decide +kernel
+    have hR := matQToR_mul_eq_one hq
+    rw [chuckMatrixQ_cast, hu_eq] at hR; exact hR
+  have hWB : augWrenchMat (fun j => wrench2D (unitSquareQ j)
+      ((bm5b_n0Q j).1, (bm5b_n0Q j).2)) * matQToR bm5b_BWQ = 1 := by
+    have hq : augWrenchMatQ (fun j => wrench2DQ (unitSquareQQ j) (bm5b_n0Q j)) * bm5b_BWQ = 1 := by
+      decide +kernel
+    have hR := matQToR_mul_eq_one hq
+    rw [augWrenchMatQ_cast] at hR
+    have hweq : (fun j i => (wrench2DQ (unitSquareQQ j) (bm5b_n0Q j) i : ℝ)) =
+        (fun j => wrench2D (unitSquareQ j) ((bm5b_n0Q j).1, (bm5b_n0Q j).2)) := by
+      ext j i
+      have hQeq : (((unitSquareQQ j).1 : ℝ), ((unitSquareQQ j).2 : ℝ)) = unitSquareQ j := by
+        fin_cases j <;> simp [unitSquareQQ, unitSquareQ]
+      rw [← hQeq]
+      exact congrFun (wrench2DQ_cast (unitSquareQQ j) (bm5b_n0Q j)) i
+    rwa [hweq] at hR
+  have hBL_norm : ∀ j, ∑ k, |matQToR bm5b_BLQ j k| ≤ (147 / 64 : ℝ) := by
+    have hq : ∀ j : Fin 4, ∑ k : Fin 4, |bm5b_BLQ j k| ≤ 147 / 64 := by decide +kernel
+    simpa using matQToR_rowSum_le hq
+  have hBW_norm : ∀ j, ∑ k, |matQToR bm5b_BWQ j k| ≤ (269 / 144 : ℝ) := by
+    have hq : ∀ j : Fin 4, ∑ k : Fin 4, |bm5b_BWQ j k| ≤ 269 / 144 := by decide +kernel
+    simpa using matQToR_rowSum_le hq
+  have hlam₀ : ∀ j, (1 / 16 : ℝ) ≤ matQToR bm5b_BWQ j (Fin.last 3) := by
+    have hq : ∀ j : Fin 4, (1 / 16 : ℚ) ≤ bm5b_BWQ j (Fin.last 3) := by decide +kernel
+    intro j; simpa [matQToR] using (Rat.cast_le (K := ℝ)).2 (hq j)
+  have hQ_rad : ∀ j, (unitSquareQ j).1 ^ 2 + (unitSquareQ j).2 ^ 2 ≤ (1 : ℝ) ^ 2 := by
+    intro j; fin_cases j <;> simp [unitSquareQ]
+  have hu_bound : ∀ j, ‖u j‖ ≤ (4 / 3 : ℝ) := by
+    intro j; fin_cases j <;> simp [u, quarticShearTangents] <;> norm_num
+  have hres := certified_kinematic_and_formClosure_grasp
+    unitSquareQ u (fun j => ((bm5b_n0Q j).1, (bm5b_n0Q j).2))
+    unitSquareQ_isSquare (matQToR bm5b_BLQ) (matQToR bm5b_BWQ) hLB hWB
+    (R := 1) (M_u := 4 / 3) (C_L := 147 / 64) (h := 1 / 50000) (η := 1 / 1000000)
+    (lam := 1 / 100) (C₀ := 269 / 144) (lam_min := 1 / 16)
+    (δ_p := 1 / 2000) (δ_n := 1 / 2000)
+    (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+    (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+    hQ_rad hu_bound hBL_norm hBW_norm hlam₀
+    (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+    C n_geom hE0 hELip (fun k x hx => le_of_eq (hgeom k x hx).1) (fun k x hx => (hgeom k x hx).2.2)
+  have hq : ((1 : ℝ) / 16) / (4 * (269 / 144)) = 9 / 1076 := by norm_num
+  rw [hq] at hres
+  obtain ⟨s, hs_norm, hsq, huniq, hq1, hq2, hfc⟩ := hres
+  have hs_mem : ∀ k, s k ∈ Set.Icc (-(1 / 50000 : ℝ)) (1 / 50000) := fun k =>
+    abs_le.1 (((norm_vec_le_iff (by norm_num : (0 : ℝ) ≤ 8 * (147 / 64) * (1 / 1000000))).1
+      hs_norm k).trans (by norm_num))
+  have hdrift_k : ∀ k : Fin 4, ‖C k (s k) - unitSquareQ k‖ ≤ (1 / 1000 : ℝ) := by
+    intro k
+    have hd := picket_contact_drift_le (h := 1 / 50000) (hu_bound k)
+      (by norm_num : (0 : ℝ) ≤ 1 / 100)
+      (by norm_num : (0 : ℝ) ≤ 8 * (147 / 64) * (1 / 1000000)) (by norm_num)
+      ((norm_vec_le_iff (by norm_num : (0 : ℝ) ≤ 8 * (147 / 64) * (1 / 1000000))).1 hs_norm k)
+      (hE0 k) (hELip k)
+    linarith
+  have hnondeg : (1 : ℝ) ≤
+      ((C 1 (s 1)).1 - (C 0 (s 0)).1) ^ 2 + ((C 1 (s 1)).2 - (C 0 (s 0)).2) ^ 2 := by
+    have hd0x := (abs_le.1 ((abs_fst_le_norm_pt2 _).trans (hdrift_k 0)))
+    have hd0y := (abs_le.1 ((abs_snd_le_norm_pt2 _).trans (hdrift_k 0)))
+    have hd1x := (abs_le.1 ((abs_fst_le_norm_pt2 _).trans (hdrift_k 1)))
+    have hd1y := (abs_le.1 ((abs_snd_le_norm_pt2 _).trans (hdrift_k 1)))
+    simp only [Prod.fst_sub, Prod.snd_sub, unitSquareQ, Matrix.cons_val_zero,
+      Matrix.cons_val_one] at hd0x hd0y hd1x hd1y
+    nlinarith
+  exact ⟨s, hs_norm, hsq, hnondeg, huniq,
+    fun k => (hgeom k (s k) (hs_mem k)).1,
+    fun k => (hgeom k (s k) (hs_mem k)).2.1,
+    hq1, hq2, hfc⟩
 
 end GraspCert

@@ -134,6 +134,8 @@ def solve_knurled_circle_grasp(
     """
     if not (0.0 < a < 1.0):
         raise ValueError("Requires 0 < a < 1")
+    if target_slope <= 0.0:
+        raise ValueError("Requires target_slope > 0")
     if omega <= 0.0 or a * omega < target_slope * (1.0 + a):
         raise ValueError("Groove slope a*omega is too small to hit target tilt")
 
@@ -176,17 +178,13 @@ def solve_knurled_circle_grasp(
     aug = np.vstack([wrenches.T, np.ones(4)])
     bary = np.linalg.solve(aug, np.array([0.0, 0.0, 0.0, 1.0]))
 
-    C0_exact = 64.0 / 35.0
     applies = (
         abs(target_slope - 5.0 / 12.0) < 1e-12
         and a <= 0.01
         and a * omega >= 1.0
         and (omega >= 1600.0 or (is_mult4 and omega >= 400.0))
     )
-    B_inv = np.linalg.inv(aug)
-    C_emp = float(np.max(np.sum(np.abs(B_inv), axis=1)))
-    lam_emp = float(np.min(bary))
-    cert_q1 = 35.0 / 1024.0 if applies else max(0.0, lam_emp / C_emp)
+    cert_q1 = 35.0 / 1024.0 if applies else 0.0
 
     return KnurledGraspSolution(
         a=a,
@@ -286,9 +284,11 @@ def solve_equilibrium_contraction(
             lam_est = max(lam_est, float(np.max(diffs)))
         lam = lam_est
 
+    nominal_eq_err = float(np.max(np.abs(np.sum(w0, axis=0))))
+    nominal_gauge_err = abs(float(np.sum(g * w0[:, 2])) - float(target))
+    nominal_ok = (nominal_eq_err <= 1e-9) and (nominal_gauge_err <= 1e-9)
     rho = 8.0 * C_J * eta
     contr = 4.0 * C_J * lam
-    certified = bool(np.all(np.abs(g) <= 1.0 + 1e-15) and contr <= 0.5 and rho <= h)
 
     s = np.zeros(4, dtype=float)
     residuals = [float(np.max(np.abs(eval_res(s))))]
@@ -303,6 +303,15 @@ def solve_equilibrium_contraction(
         if step <= tol and res <= tol:
             break
 
+    converged = bool(residuals[-1] <= max(tol * 100, 1e-11))
+    certified = bool(
+        nominal_ok
+        and np.all(np.abs(g) <= 1.0 + 1e-15)
+        and contr <= 0.5
+        and rho <= h
+        and converged
+    )
+
     return ContractionResult(
         s_star=s,
         residuals=residuals,
@@ -311,7 +320,7 @@ def solve_equilibrium_contraction(
         rho_bound=rho,
         contraction_const=contr,
         certified=certified,
-        converged=residuals[-1] <= max(tol * 100, 1e-11),
+        converged=converged,
     )
 
 

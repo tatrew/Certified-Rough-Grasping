@@ -18,23 +18,57 @@ RatLike = Union[int, str, float, Fraction]
 MatQ = List[List[Fraction]]
 
 
+import math
+
+
 def to_fraction(x: RatLike, max_denominator: int | None = None) -> Fraction:
     """Convert a scalar to an exact :class:`~fractions.Fraction`.
 
-    For ``float`` inputs, ``max_denominator`` (default ``10**9`` when converting
-    floats) avoids huge binary-representation denominators unless ``None`` is
-    explicitly passed with a non-float value.
+    When ``max_denominator`` is ``None`` (the default), conversion is **exact**:
+    ``Fraction`` values are returned unchanged and IEEE-754 ``float`` values are
+    converted to their exact dyadic rational ``Fraction(x)`` without rounding
+    (preserving one-sided inequalities). Pass an explicit ``max_denominator``
+    only when intentional rational approximation is desired.
     """
     if isinstance(x, Fraction):
-        return x.limit_denominator(max_denominator) if max_denominator else x
+        return x.limit_denominator(max_denominator) if max_denominator is not None else x
+    if isinstance(x, bool):
+        raise TypeError("Boolean value cannot be converted to a rational scalar")
     if isinstance(x, int):
         return Fraction(x, 1)
     if isinstance(x, str):
-        return Fraction(x.strip())
+        f = Fraction(x.strip())
+        return f.limit_denominator(max_denominator) if max_denominator is not None else f
     if isinstance(x, float):
+        if not math.isfinite(x):
+            raise ValueError(f"Non-finite float cannot be converted to Fraction: {x!r}")
         f = Fraction(x)
-        return f.limit_denominator(max_denominator if max_denominator is not None else 10**9)
-    return Fraction(str(x))
+        return f.limit_denominator(max_denominator) if max_denominator is not None else f
+    f = Fraction(str(x))
+    return f.limit_denominator(max_denominator) if max_denominator is not None else f
+
+
+def to_fraction_ceil(x: RatLike, denom: int = 10**6) -> Fraction:
+    """Return an exact rational ``q >= x`` with denominator dividing ``denom``."""
+    if denom < 1:
+        raise ValueError("denom must be >= 1")
+    fx = to_fraction(x)
+    num = fx.numerator * denom
+    q_num = -((-num) // fx.denominator)  # exact integer ceil
+    out = Fraction(q_num, denom)
+    assert out >= fx
+    return out
+
+
+def to_fraction_floor(x: RatLike, denom: int = 10**6) -> Fraction:
+    """Return an exact rational ``q <= x`` with denominator dividing ``denom``."""
+    if denom < 1:
+        raise ValueError("denom must be >= 1")
+    fx = to_fraction(x)
+    q_num = (fx.numerator * denom) // fx.denominator  # exact integer floor
+    out = Fraction(q_num, denom)
+    assert out <= fx
+    return out
 
 
 def format_q(q: Fraction) -> str:
@@ -192,9 +226,12 @@ def is_identity_q(M: MatQ) -> bool:
 def exact_inv_q(A: Sequence[Sequence[RatLike]]) -> MatQ:
     """Exact Gauss-Jordan matrix inversion over ``Q``.
 
-    Raises :class:`ZeroDivisionError` if ``A`` is singular.
+    Raises :class:`ValueError` if ``A`` is empty or non-square, and
+    :class:`ZeroDivisionError` if ``A`` is singular.
     """
     n = len(A)
+    if n == 0 or any(len(row) != n for row in A):
+        raise ValueError(f"exact_inv_q requires a non-empty square matrix, got rows={n}")
     aug = [
         [to_fraction(A[i][j]) for j in range(n)]
         + [Fraction(1 if i == j else 0, 1) for j in range(n)]
@@ -222,6 +259,8 @@ def exact_inv_q(A: Sequence[Sequence[RatLike]]) -> MatQ:
 def exact_det_q(A: Sequence[Sequence[RatLike]]) -> Fraction:
     """Exact rational determinant via fraction-free / Gauss elimination."""
     n = len(A)
+    if n == 0 or any(len(row) != n for row in A):
+        raise ValueError(f"exact_det_q requires a non-empty square matrix, got rows={n}")
     M = [[to_fraction(A[i][j]) for j in range(n)] for i in range(n)]
     det = Fraction(1, 1)
     for col in range(n):
@@ -278,6 +317,24 @@ def _norm_sq_q(v: Sequence[Fraction]) -> Fraction:
     return sum((x * x for x in v), Fraction(0, 1))
 
 
+def _is_square_q(M: Sequence[Sequence[object]], n: int) -> bool:
+    return len(M) == n and all(len(row) == n for row in M)
+
+
+def _is_vecs_q(vecs: Sequence[Sequence[object]], count: int | None, dim: int) -> bool:
+    if count is not None and len(vecs) != count:
+        return False
+    return len(vecs) > 0 and all(len(v) == dim for v in vecs)
+
+
+def _valid_ray_indices(idx: Sequence[int], n_rays: int, n_contacts: int) -> bool:
+    return (
+        len(idx) == n_rays
+        and n_contacts > 0
+        and all(isinstance(i, int) and not isinstance(i, bool) and 0 <= i < n_contacts for i in idx)
+    )
+
+
 # ---------------------------------------------------------------------------
 # Exact Rational Verifiers (1-to-1 mirrors of Lean 4 GraspCert checkers)
 # ---------------------------------------------------------------------------
@@ -291,15 +348,26 @@ def verify_form_closure_icr(
     eps: RatLike,
 ) -> CertificateResult:
     """Mirror of ``GraspCert.verifyFormClosureICR`` (Theorem 2.1)."""
-    W = aug_wrench_mat_q(w0)
-    n = len(W)
+    n = len(w0)
     d = n - 1
-    Bq = [[to_fraction(v) for v in row] for row in B0]
     c = to_fraction(C0)
     lm = to_fraction(lam_min)
     eq = to_fraction(eps)
+    Bq = [[to_fraction(v) for v in row] for row in B0]
+    shape_ok = n >= 2 and all(len(col) == d for col in w0) and _is_square_q(Bq, n)
+    if not shape_ok:
+        return CertificateResult(
+            valid=False,
+            kind=f"form_closure_icr_d{max(d, 0)}",
+            checks={"shape_valid": False},
+            q1_lower=None,
+            epsilon=eq,
+            details={"C0": str(c), "lam_min": str(lm), "Q1": "None"},
+        )
+    W = aug_wrench_mat_q(w0)
 
     checks = {
+        "shape_valid": True,
         "C0_pos": c > 0,
         "lam_min_pos": lm > 0,
         "eps_nonneg": eq >= 0,
@@ -338,13 +406,22 @@ def verify_pos_normal_icr_2d(
     nq = [[to_fraction(v) for v in nm] for nm in n0]
     Rq, dp, dn = to_fraction(R), to_fraction(delta_p), to_fraction(delta_n)
     eps = max(dn, Rq * dn + dp)
+    if not (_is_vecs_q(pq, 4, 2) and _is_vecs_q(nq, 4, 2)):
+        return CertificateResult(
+            valid=False,
+            kind="pos_normal_icr_2d",
+            checks={"shape_valid": False},
+            q1_lower=None,
+            epsilon=eps,
+            details={"R": str(Rq), "delta_p": str(dp), "delta_n": str(dn)},
+        )
     w0 = [wrench_2d_q(pq[j], nq[j]) for j in range(4)]
     base = verify_form_closure_icr(w0, B0, C0, lam_min, eps)
     checks = {
         "R_nonneg": Rq >= 0,
         "delta_p_nonneg": dp >= 0,
         "delta_n_nonneg": dn >= 0,
-        "p0_in_disk_R": len(pq) == 4 and all(_norm_sq_q(pt) <= Rq * Rq for pt in pq),
+        "p0_in_disk_R": all(_norm_sq_q(pt) <= Rq * Rq for pt in pq),
         **base.checks,
     }
     ok = all(checks.values())
@@ -373,13 +450,22 @@ def verify_pos_normal_icr_3d(
     nq = [[to_fraction(v) for v in nm] for nm in n0]
     Rq, dp, dn = to_fraction(R), to_fraction(delta_p), to_fraction(delta_n)
     eps = max(dn, Rq * dn + dp)
+    if not (_is_vecs_q(pq, 7, 3) and _is_vecs_q(nq, 7, 3)):
+        return CertificateResult(
+            valid=False,
+            kind="pos_normal_icr_3d",
+            checks={"shape_valid": False},
+            q1_lower=None,
+            epsilon=eps,
+            details={"R": str(Rq), "delta_p": str(dp), "delta_n": str(dn)},
+        )
     w0 = [wrench_3d_q(pq[j], nq[j]) for j in range(7)]
     base = verify_form_closure_icr(w0, B0, C0, lam_min, eps)
     checks = {
         "R_nonneg": Rq >= 0,
         "delta_p_nonneg": dp >= 0,
         "delta_n_nonneg": dn >= 0,
-        "p0_in_ball_R": len(pq) == 7 and all(_norm_sq_q(pt) <= Rq * Rq for pt in pq),
+        "p0_in_ball_R": all(_norm_sq_q(pt) <= Rq * Rq for pt in pq),
         **base.checks,
     }
     ok = all(checks.values())
@@ -440,7 +526,7 @@ def verify_rough_icr_2d(
     sh, dnh = to_fraction(s_hi), to_fraction(delta_n_hi)
 
     tip_checks = _check_tip_witness_q(rt, r0, et, bt, dp, sh, dnh)
-    unit_ok = len(nq) == 4 and all(_norm_sq_q(nm) == 1 for nm in nq)
+    unit_ok = _is_vecs_q(nq, 4, 2) and all(_norm_sq_q(nm) == 1 for nm in nq)
     pos_res = verify_pos_normal_icr_2d(p0, n0, B0, R, C0, lam_min, dp, dnh)
     checks = {"n0_unit": unit_ok, **tip_checks, **pos_res.checks}
     ok = all(checks.values())
@@ -484,7 +570,7 @@ def verify_rough_icr_3d(
     sh, dnh = to_fraction(s_hi), to_fraction(delta_n_hi)
 
     tip_checks = _check_tip_witness_q(rt, r0, et, bt, dp, sh, dnh)
-    unit_ok = len(nq) == 7 and all(_norm_sq_q(nm) == 1 for nm in nq)
+    unit_ok = _is_vecs_q(nq, 7, 3) and all(_norm_sq_q(nm) == 1 for nm in nq)
     pos_res = verify_pos_normal_icr_3d(p0, n0, B0, R, C0, lam_min, dp, dnh)
     checks = {"n0_unit": unit_ok, **tip_checks, **pos_res.checks}
     ok = all(checks.values())
@@ -527,6 +613,20 @@ def verify_coulomb_icr_2d(
     dp, dn = to_fraction(delta_p), to_fraction(delta_n)
     M = 1 + muq
     eps = max(M * dn, Rq * (M * dn) + M * dp)
+    if not (
+        _is_vecs_q(pq, None, 2)
+        and _is_vecs_q(nq, len(pq), 2)
+        and _valid_ray_indices(idx, 4, len(pq))
+        and len(sq) == 4
+    ):
+        return CertificateResult(
+            valid=False,
+            kind="coulomb_icr_2d",
+            checks={"shape_valid": False},
+            q1_lower=None,
+            epsilon=eps,
+            details={"mu_min": str(muq), "delta_p": str(dp), "delta_n": str(dn)},
+        )
     w0 = [wrench_2d_q(pq[idx[j]], cone_ray_2d_q(nq[idx[j]], sq[j], muq)) for j in range(4)]
     base = verify_form_closure_icr(w0, B0, C0, lam_min, eps)
     checks = {
@@ -534,7 +634,7 @@ def verify_coulomb_icr_2d(
         "mu_min_nonneg": muq >= 0,
         "delta_p_nonneg": dp >= 0,
         "delta_n_nonneg": dn >= 0,
-        "s_in_unit": len(sq) == 4 and all(abs(v) <= 1 for v in sq),
+        "s_in_unit": all(abs(v) <= 1 for v in sq),
         "p0_in_disk_R": all(_norm_sq_q(pt) <= Rq * Rq for pt in pq),
         "n0_unit": all(_norm_sq_q(nm) == 1 for nm in nq),
         **base.checks,
@@ -572,6 +672,20 @@ def verify_coulomb_icr_3d(
     M = 1 + muq
     Ln = 1 + 2 * muq
     eps = max(Ln * dn, Rq * (Ln * dn) + M * dp)
+    if not (
+        _is_vecs_q(pq, None, 3)
+        and _is_vecs_q(nq, len(pq), 3)
+        and _valid_ray_indices(idx, 7, len(pq))
+        and _is_vecs_q(tq, 7, 3)
+    ):
+        return CertificateResult(
+            valid=False,
+            kind="coulomb_icr_3d",
+            checks={"shape_valid": False},
+            q1_lower=None,
+            epsilon=eps,
+            details={"mu_min": str(muq), "delta_p": str(dp), "delta_n": str(dn)},
+        )
     w0 = [wrench_3d_q(pq[idx[j]], cone_ray_3d_q(nq[idx[j]], tq[j], muq)) for j in range(7)]
     base = verify_form_closure_icr(w0, B0, C0, lam_min, eps)
     checks = {
@@ -579,7 +693,7 @@ def verify_coulomb_icr_3d(
         "mu_min_nonneg": muq >= 0,
         "delta_p_nonneg": dp >= 0,
         "delta_n_nonneg": dn >= 0,
-        "t_norm_le_1": len(tq) == 7 and all(_norm_sq_q(tv) <= 1 for tv in tq),
+        "t_norm_le_1": all(_norm_sq_q(tv) <= 1 for tv in tq),
         "p0_in_ball_R": all(_norm_sq_q(pt) <= Rq * Rq for pt in pq),
         "n0_unit": all(_norm_sq_q(nm) == 1 for nm in nq),
         **base.checks,
@@ -609,6 +723,15 @@ def verify_kinematic_picket(
     uq = [[to_fraction(v) for v in vec] for vec in u]
     Bq = [[to_fraction(v) for v in row] for row in B_L]
     cl, hq, eq, lq = to_fraction(C_L), to_fraction(h), to_fraction(eta), to_fraction(lam)
+    rho = 8 * cl * eq
+    if not (_is_vecs_q(Qq, 4, 2) and _is_vecs_q(uq, 4, 2) and _is_square_q(Bq, 4)):
+        return CertificateResult(
+            valid=False,
+            kind="kinematic_picket_4jaw",
+            checks={"shape_valid": False},
+            epsilon=rho,
+            details={"C_L": str(cl), "rho": str(rho), "h": str(hq), "contraction": str(4 * cl * lq)},
+        )
 
     f_res = [
         Qq[0][0] - Qq[1][0] + Qq[2][0] - Qq[3][0],
@@ -622,8 +745,8 @@ def verify_kinematic_picket(
         [-uq[0][0] - uq[0][1], uq[1][1], Fraction(0, 1), uq[3][0]],
         [uq[0][0] - uq[0][1], -uq[1][0], Fraction(0, 1), uq[3][1]],
     ]
-    rho = 8 * cl * eq
     checks = {
+        "shape_valid": True,
         "Q_is_square": all(r == 0 for r in f_res),
         "C_L_nonneg": cl >= 0,
         "eta_nonneg": eq >= 0,
@@ -670,7 +793,7 @@ def verify_rough_coulomb_icr_2d(
     sh, dnh = to_fraction(s_hi), to_fraction(delta_n_hi)
 
     tip_checks = _check_tip_witness_q(rt, r0, et, bt, dp, sh, dnh)
-    unit_ok = all(_norm_sq_q(nm) == 1 for nm in nq)
+    unit_ok = _is_vecs_q(nq, None, 2) and all(_norm_sq_q(nm) == 1 for nm in nq)
     coul = verify_coulomb_icr_2d(p0, n0, idx, s, B0, R, C0, lam_min, mu_min, dp, dnh)
     checks = {"n0_unit": unit_ok, **tip_checks, **coul.checks}
     ok = all(checks.values())
@@ -717,7 +840,7 @@ def verify_rough_coulomb_icr_3d(
     sh, dnh = to_fraction(s_hi), to_fraction(delta_n_hi)
 
     tip_checks = _check_tip_witness_q(rt, r0, et, bt, dp, sh, dnh)
-    unit_ok = all(_norm_sq_q(nm) == 1 for nm in nq)
+    unit_ok = _is_vecs_q(nq, None, 3) and all(_norm_sq_q(nm) == 1 for nm in nq)
     coul = verify_coulomb_icr_3d(p0, n0, idx, t, B0, R, C0, lam_min, mu_min, dp, dnh)
     checks = {"n0_unit": unit_ok, **tip_checks, **coul.checks}
     ok = all(checks.values())
@@ -766,7 +889,7 @@ def verify_joint_kinematic_form_closure(
     pos = verify_pos_normal_icr_2d(Q, n0, B_W, R, C0, lam_min, dp, delta_n)
     drift_expr = (mu_q + lq) * (8 * cl * eq) + eq
     checks = {
-        "u_inf_bound": len(uq) == 4 and all(max(abs(v[0]), abs(v[1])) <= mu_q for v in uq),
+        "u_inf_bound": _is_vecs_q(uq, 4, 2) and all(max(abs(v[0]), abs(v[1])) <= mu_q for v in uq),
         "drift_coupling": 2 * drift_expr * drift_expr <= dp * dp,
         **{f"kin_{k}": v for k, v in kin.checks.items()},
         **{f"icr_{k}": v for k, v in pos.checks.items()},
@@ -812,7 +935,8 @@ def verify_joint_kinematic_coulomb(
     coul = verify_coulomb_icr_2d(Q, n0, idx, ray_s, B_W, R, C0, lam_min, mu_min, dp, delta_n)
     drift_expr = (mu_q + lq) * (8 * cl * eq) + eq
     checks = {
-        "u_inf_bound": len(uq) == 4 and all(max(abs(v[0]), abs(v[1])) <= mu_q for v in uq),
+        "u_inf_bound": _is_vecs_q(uq, 4, 2) and all(max(abs(v[0]), abs(v[1])) <= mu_q for v in uq),
+        "idx_in_4jaw": _valid_ray_indices(idx, 4, 4),
         "drift_coupling": 2 * drift_expr * drift_expr <= dp * dp,
         **{f"kin_{k}": v for k, v in kin.checks.items()},
         **{f"icr_{k}": v for k, v in coul.checks.items()},

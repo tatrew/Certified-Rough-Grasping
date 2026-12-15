@@ -62,7 +62,7 @@ jobs:
           print("CLEAN: 0 forbidden tokens in executable/proof Lean code.")
           PY
 
-      - name: Audit axioms across all 141 theorems
+      - name: Audit axioms across all 148 theorems
         run: |
           lake env lean AuditAxioms.lean | tee audit.out
           python3 - <<'PY'
@@ -74,14 +74,14 @@ jobs:
               txt,
               flags=re.S,
           )
-          assert len(entries) == 141, f"Expected 141 audited theorems, found {len(entries)}"
+          assert len(entries) == 148, f"Expected 148 audited theorems, found {len(entries)}"
           for name, no_ax, ax_body in entries:
               if no_ax:
                   continue
               used = {x.strip() for x in ax_body.split(",") if x.strip()}
               bad = used - allowed
               assert not bad, f"Disallowed axioms {bad} in {name}"
-          print(f"Verified {len(entries)}/141 theorems depend only on standard Lean axioms.")
+          print(f"Verified {len(entries)}/148 theorems depend only on standard Lean axioms.")
           PY
 
       - name: Build and self-test grasp_cert_cli
@@ -104,7 +104,7 @@ jobs:
         run: pip install numpy matplotlib pillow pytest
 
       - name: Run unit tests (Python suite)
-        run: pytest -v -k "not lean_kernel and not lean4_kernel"
+        run: python3 -m pytest -v -k "not lean_kernel and not lean4_kernel"
 
       - name: Run CLI benchmark summary
         run: python3 -m rough_grasp benchmarks --mc 200 --plots results_ci/

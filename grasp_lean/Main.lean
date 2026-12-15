@@ -3,10 +3,14 @@ import GraspCert
 /-!
 # `grasp_cert_cli`: Executable Exact-Rational Grasp Certificate Verifier
 
-Runs the formally verified computable checkers from `GraspCert` (`verifyFormClosureICR`,
-`verifyPosNormalICR2D/3D`, `verifyRoughICR2D/3D`, `verifyCoulombICR2D/3D`, `verifyKinematicPicket`)
-either on the built-in benchmark suite (`--self-test`) or on an external exact-rational certificate
-file (`--check <path>`).
+Runs the formally verified computable checkers from `GraspCert` (all 18 exact-rational checkers
+across `GraspBenchmarks.lean` and `RationalVerifiers.lean`: `verifyFormClosureICR`,
+`verifyPosNormalICR2D/3D`, `verifyRoughICR2D/3D`, `verifyCoulombICR2D/3D`,
+`verifyRoughCoulombICR2D/3D`, `verifyKinematicPicket`, `verifyJointKinematicFormClosure`,
+`verifyJointKinematicCoulomb`, `verifyComponentwiseICR`, `verifyFlatRoughICR2D`,
+`verifyMesoRoughCoulombICR2D/3D`, `verifyQuadCage2D`, and `verifyRegTetraCage3D`) on the 24
+built-in benchmark certificates (`--self-test`), or checks an external wrench-space ICR
+certificate file (`--check <path>`, dispatching `verifyFormClosureICR` in `icr <d>` format).
 
 External file format (whitespace-separated tokens, `#` comments ignored):
 ```

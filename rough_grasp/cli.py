@@ -119,9 +119,75 @@ def _cmd_benchmarks(args: argparse.Namespace) -> int:
     return 0 if all_ok else 1
 
 
+def _normalize_verify_payload(raw: dict) -> dict:
+    """Normalize either a direct ``kind`` JSON certificate or a ``ScanGraspPlan`` JSON report."""
+    if "kind" in raw:
+        return raw
+    payload = raw.get("cert_payload_q", raw)
+    verifier = payload.get("verifier")
+    if verifier == "verifyMesoRoughCoulombICR3D":
+        return {
+            "kind": "meso_rough_coulomb_icr_3d",
+            "p0": payload["p0_q"],
+            "n0": payload["n0_q"],
+            "idx": payload["idx"],
+            "t": payload["t_q"],
+            "B0": payload["B0_q"],
+            "C0": payload["C0_q"],
+            "theta": payload["theta_q"],
+            "delta_b": payload["delta_b_q"],
+            "lam_eff": payload["lam_eff_q"],
+            "mu_min": payload["mu_min_q"],
+            "mu_eff": payload["mu_eff_q"],
+            "R_tip": payload["R_tip_q"],
+            "eta": payload["eta_q"],
+            "s_alpha": payload["s_alpha_q"],
+            "delta_p": payload["delta_p_q"],
+        }
+    if verifier == "verifyMesoRoughCoulombICR2D":
+        return {
+            "kind": "meso_rough_coulomb_icr_2d",
+            "p0": payload["p0_q"],
+            "n0": payload["n0_q"],
+            "idx": payload["idx"],
+            "s": payload["s_q"],
+            "B0": payload["B0_q"],
+            "C0": payload["C0_q"],
+            "theta": payload["theta_q"],
+            "delta_b": payload["delta_b_q"],
+            "lam_eff": payload["lam_eff_q"],
+            "mu_min": payload["mu_min_q"],
+            "mu_eff": payload["mu_eff_q"],
+            "R_tip": payload["R_tip_q"],
+            "eta": payload["eta_q"],
+            "s_alpha": payload["s_alpha_q"],
+            "delta_p": payload["delta_p_q"],
+        }
+    if verifier == "verifyRegTetraCage3D":
+        return {
+            "kind": "caging_3d",
+            "D_sq": payload["D_sq_q"],
+            "R_tip": payload["R_tip_q"],
+            "r_in": payload["r_in_q"],
+        }
+    if verifier == "verifyQuadCage2D":
+        return {
+            "kind": "caging_2d",
+            "d": payload["d_q"],
+            "s": payload["s_q"],
+            "R_tip": payload["R_tip_q"],
+            "r_in": payload["r_in_q"],
+        }
+    return raw
+
+
 def _cmd_verify(args: argparse.Namespace) -> int:
-    data = json.loads(Path(args.file).read_text(encoding="utf-8"))
-    kind = data["kind"]
+    raw_data = json.loads(Path(args.file).read_text(encoding="utf-8"))
+    data = _normalize_verify_payload(raw_data)
+    kind = data.get("kind")
+    if not kind:
+        print("JSON certificate must contain 'kind' or a supported 'cert_payload_q.verifier'.", file=sys.stderr)
+        return 2
     if kind == "form_closure_icr":
         res = verify_form_closure_icr(data["w0"], data["B0"], data["C0"], data["lam_min"], data["eps"])
     elif kind == "pos_normal_icr_2d":
@@ -446,10 +512,9 @@ def _cmd_scan(args: argparse.Namespace) -> int:
         or is_depth_file(path)
     )
     if treat_as_depth:
-        preset = "realsense-d435" if args.depth_preset == "none" else args.depth_preset
         scan = load_depth_scan(
             path,
-            preset=preset,
+            preset=args.depth_preset,
             fx=args.fx,
             fy=args.fy,
             cx=args.cx,
@@ -458,6 +523,7 @@ def _cmd_scan(args: argparse.Namespace) -> int:
             pixel_size_mm=args.pixel_size_mm,
             z_min=args.z_min,
             z_max=args.z_max,
+            invert_depth=args.invert_depth,
         )
         print(
             f"Loaded 2.5D depth scan: {path} | shape={scan.height_map.shape} | "
@@ -479,6 +545,7 @@ def _cmd_scan(args: argparse.Namespace) -> int:
         mu_min=args.mu,
         sensor_noise_m=args.sensor_noise,
         max_den=args.max_den,
+        require_spike_covered=args.require_spike_covered,
         seed=args.seed,
     )
 
@@ -650,6 +717,17 @@ def build_parser() -> argparse.ArgumentParser:
     pscan.add_argument("--pixel-size-mm", type=float, default=None, help="Orthographic lateral pixel pitch (mm/px)")
     pscan.add_argument("--z-min", type=float, default=None, help="Minimum valid depth value (meters)")
     pscan.add_argument("--z-max", type=float, default=None, help="Maximum valid depth value (meters)")
+    pscan.add_argument(
+        "--invert-depth",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Override depth inversion (smaller values = higher protrusion); defaults by preset/projection",
+    )
+    pscan.add_argument(
+        "--require-spike-covered",
+        action="store_true",
+        help="Reject meso3d/depth25d certificates whose certified delta_p is smaller than sqrt(4*eta*R_tip)",
+    )
     pscan.add_argument("--name", type=str, default="scanned_grasp", help="Lean theorem identifier prefix")
     pscan.add_argument("--export-lean", type=str, default=None, help="Write standalone Lean 4 certificate .lean file")
     pscan.add_argument("--lean-check", action="store_true", help="Verify exported certificate via `lake env lean`")

@@ -195,8 +195,7 @@ def simulate_ball_contact_2d(
 
     phi = np.linspace(-half_width / R0, half_width / R0, n_samples)
     delta_r = np.asarray(roughness_fn(phi), dtype=float)
-    if np.max(np.abs(delta_r)) > eta + 1e-15:
-        eta = float(np.max(np.abs(delta_r)))
+    eta_within_bound = float(np.max(np.abs(delta_r))) <= eta + 1e-12
 
     radii = R0 + delta_r
     # Outward unit vector from o0 at angle phi: -cos(phi) n0 + sin(phi) t0
@@ -228,7 +227,8 @@ def simulate_ball_contact_2d(
     beta = max(0.0, dist_po - (R0 + eta))
     cert = tip_normal_bound(R_tip, R0, eta, beta, pos_err)
     shell_ok = (
-        abs(float(np.linalg.norm(c_star - p_hit)) - R_tip) <= 1e-9
+        eta_within_bound
+        and abs(float(np.linalg.norm(c_star - p_hit)) - R_tip) <= 1e-9
         and dist_co >= R_tip + R0 - eta - 1e-12
         and dist_po >= R0 - eta - 1e-12
         and dist_po <= R0 + eta + beta + 1e-12
@@ -285,8 +285,7 @@ def simulate_ball_contact_3d(
         -zz[:, None] * n0[None, :] + uu[:, None] * t1[None, :] + vv[:, None] * t2[None, :]
     ) / R0
     delta_r = np.asarray(roughness_fn(uu, vv), dtype=float)
-    if np.max(np.abs(delta_r)) > eta + 1e-15:
-        eta = float(np.max(np.abs(delta_r)))
+    eta_within_bound = float(np.max(np.abs(delta_r))) <= eta + 1e-12
     pts = o0[None, :] + (R0 + delta_r)[:, None] * out_dir
 
     base = p0 + ox * t1 + oy * t2
@@ -314,7 +313,8 @@ def simulate_ball_contact_3d(
     beta = max(0.0, dist_po - (R0 + eta))
     cert = tip_normal_bound(R_tip, R0, eta, beta, pos_err)
     shell_ok = (
-        abs(float(np.linalg.norm(c_star - p_hit)) - R_tip) <= 1e-9
+        eta_within_bound
+        and abs(float(np.linalg.norm(c_star - p_hit)) - R_tip) <= 1e-9
         and dist_co >= R_tip + R0 - eta - 1e-12
         and dist_po >= R0 - eta - 1e-12
         and dist_po <= R0 + eta + beta + 1e-12

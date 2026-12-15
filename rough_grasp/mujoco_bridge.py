@@ -116,22 +116,23 @@ def _extract_body_cloud(scan: ScanCloud | DepthScan, plan: ScanGraspPlan) -> Tup
         mask = scan.valid_mask & (hm >= thresh)
         yy, xx = np.where(mask)
         if len(xx) < 16:
-            pts = scan.cloud.points
-            nms = scan.cloud.normals
-        else:
-            xs = scan.xs[xx]
-            ys = scan.ys[yy]
-            zs = hm[yy, xx]
-            pts = np.column_stack([xs, ys, zs])
-            # Replicate a thin lower skirt at z = 0.25 * z_grasp so side fingers contact solidly
-            z_base = max(0.0, float(plan.diagnostics.get("z_grasp_height_m", h_hi * 0.5)) * 0.4)
-            z_mid = float(plan.diagnostics.get("z_grasp_height_m", h_hi * 0.5))
-            skirt = np.column_stack([xs, ys, np.full_like(zs, z_base)])
-            mid_band = np.column_stack([xs, ys, np.full_like(zs, z_mid)])
-            pts = np.vstack([pts, mid_band, skirt])
-            to_in = plan.center_world[None, :] - pts
-            norms = np.linalg.norm(to_in, axis=1, keepdims=True)
-            nms = to_in / np.maximum(norms, 1e-12)
+            thresh_lo = h_lo + 0.10 * (h_hi - h_lo)
+            yy, xx = np.where(scan.valid_mask & (hm >= thresh_lo))
+        if len(xx) < 4:
+            raise ValueError("Depth scan has too few foreground object pixels to build a free rigid body.")
+        xs = scan.xs[xx]
+        ys = scan.ys[yy]
+        zs = hm[yy, xx]
+        pts = np.column_stack([xs, ys, zs])
+        # Replicate a thin lower skirt at z = 0.25 * z_grasp so side fingers contact solidly
+        z_base = max(0.0, float(plan.diagnostics.get("z_grasp_height_m", h_hi * 0.5)) * 0.4)
+        z_mid = float(plan.diagnostics.get("z_grasp_height_m", h_hi * 0.5))
+        skirt = np.column_stack([xs, ys, np.full_like(zs, z_base)])
+        mid_band = np.column_stack([xs, ys, np.full_like(zs, z_mid)])
+        pts = np.vstack([pts, mid_band, skirt])
+        to_in = plan.center_world[None, :] - pts
+        norms = np.linalg.norm(to_in, axis=1, keepdims=True)
+        nms = to_in / np.maximum(norms, 1e-12)
         return pts - plan.center_world[None, :], nms, None
     return scan.points - plan.center_world[None, :], scan.normals, scan.faces
 
@@ -216,7 +217,9 @@ def build_mjcf_scene(
         nms_sub = nms_in[sel]
         spacing = _estimate_spacing(pts_sub, sample_n=min(len(pts_sub), 180))
         # Inset spheres slightly along inward normal so outer envelope stays tangent to scan points
-        r_col = float(np.clip(0.55 * spacing, 0.03 * plan.scale_r_m, 0.16 * plan.scale_r_m))
+        min_extent = float(np.min(np.ptp(pts_rel, axis=0))) if len(pts_rel) > 1 else plan.scale_r_m
+        r_cap = min(0.16 * plan.scale_r_m, 0.35 * min_extent) if min_extent > 1e-6 else 0.16 * plan.scale_r_m
+        r_col = float(np.clip(0.55 * spacing, min(0.03 * plan.scale_r_m, r_cap), max(r_cap, 1e-4)))
         rgba = "0.45 0.56 0.68 0.20" if (faces is not None and len(faces) > 0) else "0.45 0.56 0.68 0.90"
         for i in range(len(pts_sub)):
             ctr_i = pts_sub[i] + r_col * nms_sub[i]
@@ -378,8 +381,8 @@ def run_mujoco_grasp_test(
         for step in range(n_close):
             alpha = 0.5 * (1.0 - math.cos(math.pi * (step + 1) / n_close))
             data.ctrl[:] = alpha * target_ctrl
-            # Gently disable external drift during initial approach before contact closes
-            if not is_cage and step < int(0.65 * n_close):
+            # Gently disable external drift during initial approach before contact/cage closes
+            if ((not is_cage) or abs(gravity_mps2) > 0.0) and step < int(0.65 * n_close):
                 data.qpos[:3] = 0.0
                 data.qpos[3:7] = np.array([1.0, 0.0, 0.0, 0.0])
                 data.qvel[:6] = 0.0
@@ -408,7 +411,8 @@ def run_mujoco_grasp_test(
 
         if is_cage:
             d_cert_m = float(plan.diagnostics.get("D_cert_m", plan.scale_r_m + plan.r_tip_m))
-            disp_limit_m = 0.90 * d_cert_m
+            # Exact tetrahedral escape-face distance D_cert / sqrt(3) from Theorem 7.3b
+            disp_limit_m = float(plan.diagnostics.get("escape_radius_m", d_cert_m / math.sqrt(3.0)))
             rot_limit_deg = 360.0  # caging permits internal rotation while preventing escape
         else:
             disp_limit_m = max(0.008, 0.25 * plan.scale_r_m)
@@ -482,19 +486,24 @@ def run_mujoco_grasp_test(
                 }
             )
 
-        note = ""
+        notes_parts: List[str] = []
         if collision == "mesh":
-            note = "MuJoCo collides single mesh geoms using their convex hull; use collision='spheres' for non-convex roughness."
-        elif plan.mode == "depth25d":
-            note = "2.5D grasp certifies planar wrenches (+-Fx, +-Fy, +-Tz); out-of-plane +-Fz/+-Tx/+-Ty rely on vertical friction."
+            notes_parts.append("MuJoCo collides single mesh geoms using their convex hull; use collision='spheres' for non-convex roughness.")
+        elif collision == "hfield":
+            notes_parts.append("Static hfield asset is attached for visualization; dynamic free-body contacts use inset spheres.")
+        if plan.mode == "depth25d":
+            notes_parts.append("2.5D grasp certifies planar wrenches (+-Fx, +-Fy, +-Tz); out-of-plane +-Fz/+-Tx/+-Ty rely on vertical friction.")
+        note = " ".join(notes_parts)
 
-        # For 2.5D planar certificates, passing all 6 in-plane wrenches is the formal prediction;
-        # for 3D certificates (meso3d, cage3d), require all 12/12 6-DOF disturbances held.
+        # For 2.5D planar certificates, passing all 6 in-plane wrenches + 4 settled fingers is required;
+        # for 3D meso3d, require all 12/12 disturbances + 4 settled fingers; for cage3d, require all 12/12 trapped.
         if plan.mode == "depth25d":
             in_plane = {d["label"]: d["held"] for d in dist_reports}
-            passed = all(in_plane[lbl] for lbl in ("+Fx", "-Fx", "+Fy", "-Fy", "+Tz", "-Tz"))
-        else:
+            passed = (settled_active == 4) and all(in_plane[lbl] for lbl in ("+Fx", "-Fx", "+Fy", "-Fy", "+Tz", "-Tz"))
+        elif is_cage:
             passed = held_count == len(cases)
+        else:
+            passed = (settled_active == 4) and (held_count == len(cases))
 
         return MuJoCoGraspResult(
             mujoco_version=str(getattr(mujoco, "__version__", "unknown")),

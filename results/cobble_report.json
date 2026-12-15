@@ -202,6 +202,7 @@
     "tetra_gap_margin_norm_sq": 0.3797333333333337,
     "escape_radius_m": 0.06334543192583059
   },
+  "lean_kernel_passed": true,
   "mujoco": {
     "mujoco_version": "4.1.0",
     "mode": "cage3d",
@@ -216,7 +217,7 @@
     "settled_disp_mm": 0.0,
     "wrenches_held": 12,
     "wrenches_tested": 12,
-    "disp_limit_mm": 98.746,
+    "disp_limit_mm": 63.345,
     "rot_limit_deg": 360.0,
     "max_disp_mm": 9.1554,
     "max_rot_deg": 179.943,

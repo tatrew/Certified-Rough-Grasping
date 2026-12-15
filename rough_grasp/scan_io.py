@@ -29,7 +29,6 @@ from pathlib import Path
 from typing import Any, Dict, List, Literal, Sequence, Tuple
 
 import numpy as np
-from PIL import Image
 
 UnitMode = Literal["auto", "m", "mm"]
 DepthPreset = Literal["none", "realsense-d435", "gelsight-mini"]
@@ -131,7 +130,7 @@ def is_depth_file(path: str | Path) -> bool:
         return True
     if ext == ".npy":
         arr = np.load(p, mmap_mode="r")
-        return arr.ndim == 2 and not (arr.shape[1] in (3, 6) and arr.shape[0] > 12)
+        return arr.ndim == 2 and arr.shape[0] >= 2 and arr.shape[1] >= 2 and arr.shape[1] not in (3, 6)
     return False
 
 
@@ -168,13 +167,24 @@ def orient_normals_inward(
     points: np.ndarray,
     normals: np.ndarray,
     center: np.ndarray | None = None,
+    coherent: bool = False,
 ) -> np.ndarray:
-    """Flip individual normals so they coherently point toward ``center`` (object interior)."""
+    """Orient normals inward toward the object interior.
+
+    When ``coherent=True`` (for file-supplied normals), preserves local concavity/groove
+    orientation by applying a single global sign flip if the majority of normals point
+    outward. When ``coherent=False`` (for unoriented PCA normals), aligns each normal
+    individually toward ``center``.
+    """
     pts = np.asarray(points, dtype=np.float64)
-    nms = _safe_normalize(np.asarray(normals, dtype=np.float64))
     ctr = np.mean(pts, axis=0) if center is None else np.asarray(center, dtype=np.float64)
     to_in = ctr[None, :] - pts
+    nms = _safe_normalize(np.asarray(normals, dtype=np.float64), fallback=to_in)
     dots = np.sum(nms * to_in, axis=1)
+    if coherent:
+        if float(np.mean(dots < 0.0)) > 0.5:
+            nms = -nms
+        return nms
     flipped = np.where(dots[:, None] < 0.0, -nms, nms)
     return _safe_normalize(flipped, fallback=to_in)
 
@@ -425,6 +435,8 @@ def _read_obj(path: Path) -> Tuple[np.ndarray, np.ndarray | None, np.ndarray | N
                     parts = tok.split("/")
                     vi = int(parts[0])
                     vi = vi - 1 if vi > 0 else nv + vi
+                    if not (0 <= vi < nv):
+                        raise ValueError(f"OBJ face vertex index out of range ({parts[0]} for {nv} vertices): {path}")
                     f_idx.append(vi)
                     if len(parts) >= 3 and parts[2]:
                         vni = int(parts[2])
@@ -438,8 +450,20 @@ def _read_obj(path: Path) -> Tuple[np.ndarray, np.ndarray | None, np.ndarray | N
     verts_arr = np.asarray(verts, dtype=np.float64)
     faces_arr = np.asarray(faces, dtype=np.int32) if faces else None
     vnorms_arr: np.ndarray | None = None
-    if len(vn_accum) == len(verts):
-        vnorms_arr = np.asarray([np.sum(vn_accum[i], axis=0) for i in range(len(verts))], dtype=np.float64)
+    if vn_accum:
+        vnorms_arr = np.zeros((len(verts), 3), dtype=np.float64)
+        for i, n_list in vn_accum.items():
+            vnorms_arr[i] = np.sum(n_list, axis=0)
+        # Fill any vertices missing explicit //vni from mesh normals (aligned to vn orientation)
+        missing = np.linalg.norm(vnorms_arr, axis=1) <= 1e-12
+        if np.any(missing) and faces_arr is not None and len(faces_arr) > 0:
+            mesh_n = estimate_mesh_inward_normals(verts_arr, faces_arr)
+            present = ~missing
+            if np.any(present):
+                present_n = _safe_normalize(vnorms_arr[present])
+                if float(np.mean(np.sum(present_n * mesh_n[present], axis=1))) < 0.0:
+                    mesh_n = -mesh_n
+            vnorms_arr[missing] = mesh_n[missing]
     elif len(vns) == len(verts) and faces_arr is None:
         vnorms_arr = np.asarray(vns, dtype=np.float64)
     return verts_arr, vnorms_arr, faces_arr
@@ -450,8 +474,11 @@ def _read_stl(path: Path) -> Tuple[np.ndarray, np.ndarray]:
     is_binary = False
     if len(raw) >= 84:
         n_tri = int(struct.unpack_from("<I", raw, 80)[0])
-        if 84 + 50 * n_tri == len(raw):
-            is_binary = True
+        if n_tri > 0 and len(raw) >= 84 + 50 * n_tri:
+            head = raw[:512].lstrip()
+            looks_ascii = head.startswith(b"solid") and (b"facet normal" in raw[:1024])
+            if not looks_ascii:
+                is_binary = True
 
     if is_binary:
         n_tri = int(struct.unpack_from("<I", raw, 80)[0])
@@ -561,7 +588,7 @@ def load_scan_cloud(
     verts = verts * scale
 
     if vnorms is not None and np.all(np.isfinite(vnorms)):
-        normals = orient_normals_inward(verts, vnorms)
+        normals = orient_normals_inward(verts, vnorms, coherent=True)
         normal_source = "file"
     elif faces is not None and len(faces) > 0:
         normals = estimate_mesh_inward_normals(verts, faces)
@@ -653,6 +680,8 @@ def load_depth_scan(
     if ext == ".npy":
         raw = np.asarray(np.load(p), dtype=np.float64)
     elif ext in _IMAGE_EXTS:
+        from PIL import Image
+
         img = Image.open(p)
         raw = np.asarray(img, dtype=np.float64)
         if raw.ndim == 3:
@@ -663,12 +692,21 @@ def load_depth_scan(
         raise ValueError(f"Expected 2D depth/height raster, got shape {raw.shape}")
 
     H, W = raw.shape
-    cfg = DEPTH_PRESETS["realsense-d435"] if preset == "none" else DEPTH_PRESETS[preset]
-    use_ortho = (pixel_size_mm is not None) or (cfg["projection"] == "orthographic" and fx is None)
-    inv_flag = bool(cfg["invert_depth"] if invert_depth is None else invert_depth)
+    if preset == "none":
+        use_ortho = (pixel_size_mm is not None) and (fx is None)
+        cfg = DEPTH_PRESETS["gelsight-mini"] if use_ortho else DEPTH_PRESETS["realsense-d435"]
+        default_inv = False if use_ortho else True
+        inv_flag = bool(default_inv if invert_depth is None else invert_depth)
+    else:
+        cfg = DEPTH_PRESETS[preset]
+        use_ortho = (pixel_size_mm is not None) or (cfg["projection"] == "orthographic" and fx is None)
+        inv_flag = bool(cfg["invert_depth"] if invert_depth is None else invert_depth)
 
     if depth_scale is None:
-        scale_m = float(cfg.get("height_scale_m", cfg.get("depth_scale", 0.001)))
+        if preset == "none" and use_ortho:
+            scale_m = 0.001
+        else:
+            scale_m = float(cfg.get("height_scale_m", cfg.get("depth_scale", 0.001)))
         if ext == ".npy" and float(np.nanmax(np.abs(raw))) < 5.0:
             scale_m = 1.0  # already in meters
     else:

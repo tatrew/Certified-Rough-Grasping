@@ -287,7 +287,7 @@ def synthesize_form_closure_3d(
         raise RuntimeError("No frictionless 7-finger 3D form-closure grasp found")
 
     p0_q = [_rationalize_vec(pts[i], max_den) for i in best_tuple]
-    n0_q = [_rationalize_vec(nms[i], max_den) for i in best_tuple]
+    n0_q = [rationalize_unit_normal_3d(nms[i], max_den=max_den) for i in best_tuple]
     w0_q = [wrench_3d_q(p0_q[j], n0_q[j]) for j in range(7)]
     B0_q = exact_inv_q(aug_wrench_mat_q(w0_q))
     C0_q = row_sum_inf_norm_q(B0_q)

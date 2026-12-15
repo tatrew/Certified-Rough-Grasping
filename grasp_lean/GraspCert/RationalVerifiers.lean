@@ -450,7 +450,7 @@ theorem verifyKinematicPicket_sound
         (lam : ℝ) * |s - t|) :
     ∃ s : Vec 4, ‖s‖ ≤ 8 * (C_L : ℝ) * η ∧
       IsSquareQuad (fun k => C k (s k)) ∧
-      (∀ t : Vec 4, ‖t‖ ≤ 8 * (C_L : ℝ) * η → IsSquareQuad (fun k => C k (t k)) → t = s) := by
+      (∀ t : Vec 4, ‖t‖ ≤ (h : ℝ) → IsSquareQuad (fun k => C k (t k)) → t = s) := by
   unfold verifyKinematicPicket at hcert
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hcert
   rcases hcert with ⟨⟨⟨⟨⟨⟨⟨hQ, hCL⟩, hη⟩, hlam⟩, hLB⟩, hnorm⟩, hcontr⟩, hrad⟩
@@ -645,7 +645,7 @@ theorem verifyJointKinematicFormClosure_sound
       ((n_arc k s).1 - (n₀ k).1) ^ 2 + ((n_arc k s).2 - (n₀ k).2) ^ 2 ≤ (δ_n : ℝ) ^ 2) :
     ∃ s : Vec 4, ‖s‖ ≤ 8 * (C_L : ℝ) * η ∧
       IsSquareQuad (fun k => C k (s k)) ∧
-      (∀ t : Vec 4, ‖t‖ ≤ 8 * (C_L : ℝ) * η → IsSquareQuad (fun k => C k (t k)) → t = s) ∧
+      (∀ t : Vec 4, ‖t‖ ≤ (h : ℝ) → IsSquareQuad (fun k => C k (t k)) → t = s) ∧
       HasQualityQ1 (fun k => wrench2D (C k (s k)) (n_arc k (s k)))
         ((lam_min : ℝ) / (4 * (C₀ : ℝ))) ∧
       HasQualityQ1_L2 (fun k => wrench2D (C k (s k)) (n_arc k (s k)))
@@ -716,7 +716,7 @@ theorem verifyJointKinematicCoulomb_sound
       ((n_arc k s).1 - (n₀ k).1) ^ 2 + ((n_arc k s).2 - (n₀ k).2) ^ 2 ≤ (δ_n : ℝ) ^ 2) :
     ∃ s : Vec 4, ‖s‖ ≤ 8 * (C_L : ℝ) * η ∧
       IsSquareQuad (fun k => C k (s k)) ∧
-      (∀ t : Vec 4, ‖t‖ ≤ 8 * (C_L : ℝ) * η → IsSquareQuad (fun k => C k (t k)) → t = s) ∧
+      (∀ t : Vec 4, ‖t‖ ≤ (h : ℝ) → IsSquareQuad (fun k => C k (t k)) → t = s) ∧
       HasQualityQ1
         (fun j => wrench2D (C (idx j) (s (idx j)))
           (coneRay2D (n_arc (idx j) (s (idx j))) (ray_s j : ℝ) (μ_min : ℝ)))
@@ -794,6 +794,7 @@ def verifyComponentwiseICR {d : ℕ}
   decide (θ < 1) &&
   decide (0 ≤ δ_b) &&
   decide (0 < lam_eff) &&
+  decide (∀ i : Fin d, ∀ j : Fin (d + 1), 0 ≤ Δ i j) &&
   decide (augWrenchMatQ w₀ * B₀ = 1) &&
   decide (∀ r : Fin (d + 1), ∑ k : Fin (d + 1), |B₀ r k| ≤ C₀) &&
   decide (∀ r : Fin (d + 1),
@@ -815,7 +816,7 @@ theorem verifyComponentwiseICR_sound {d : ℕ}
       HasFormClosure w := by
   unfold verifyComponentwiseICR at hcert
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hcert
-  rcases hcert with ⟨⟨⟨⟨⟨⟨⟨⟨⟨hC₀, hθ_nn⟩, hθ_lt⟩, hδb_nn⟩, hlam_pos⟩, hWB⟩, hnorm⟩, hθ⟩, hδb⟩, hlam⟩
+  rcases hcert with ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hC₀, hθ_nn⟩, hθ_lt⟩, hδb_nn⟩, hlam_pos⟩, _hΔ_nn⟩, hWB⟩, hnorm⟩, hθ⟩, hδb⟩, hlam⟩
   have hWB_R : augWrenchMat (fun j i => (w₀ j i : ℝ)) * matQToR B₀ = 1 := by
     have hR := matQToR_mul_eq_one hWB
     rwa [augWrenchMatQ_cast] at hR

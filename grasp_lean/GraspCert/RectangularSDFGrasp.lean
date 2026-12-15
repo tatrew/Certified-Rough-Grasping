@@ -7,6 +7,7 @@ import Mathlib.Analysis.Calculus.FDeriv.Comp
 import Mathlib.Analysis.Calculus.FDeriv.Mul
 import Mathlib.Analysis.Calculus.Deriv.Basic
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Deriv
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.Inverse
 import Mathlib.Topology.MetricSpace.Contracting
 import Mathlib.Tactic
 
@@ -18,8 +19,9 @@ Unifies the rectangular similarity-rigidity theory from:
 > E. Salikhzyanov, *Similarity Rigidity, the Inverted 4D Picket-Fence, and Inscribed Rectangles
 > on Non-Smooth Spirals* (`rect_lean/RectRigidity/`),
 and the unbiased finite-radius 3-cosine invariant from:
-> E. Salikhzyanov, *Similarity-Rigidity Invariants (`P_α, I_R, Z_R`) for Chemical & Cardiac Spiral
-> Waves* (`Spiral-Wave-Rigidity-Prototype/theory/applied_theory.tex`, Theorem 2),
+> E. Salikhzyanov, *Calibration-Free Similarity-Rigidity Invariants for Excitable Chemical and
+> Cardiac Wave Media: Nonlinear Dye Invariance, Unconditional Zero-Bias Noise Laws, and
+> Anisotropy Recovery* (`Spiral-Wave-Rigidity-Prototype/theory/applied_theory.tex`, Theorems 1–2),
 
 for **macro-rough 4-finger grasping**:
 1. **Arbitrary aspect-ratio 4-jaw chuck (`rectChuckOp`, `rectQuadPos`, `rectChuckMat`)**:
@@ -42,9 +44,12 @@ for **macro-rough 4-finger grasping**:
 6. **3-Cosine Walsh–Hadamard Rigidity Identity (`walsh_hadamard_three_cosine_P_alpha`) &
    Sharp Global Bound (`abs_walshPTilde_le_16`)**:
    Connects directly to the unbiased 2.5D depth-scan grasp preselector in `rough_grasp/macro_rough.py`.
-7. **Benchmark 10 (`benchmark10_rect_sdf_offset_grasp`, `benchmark10_sdf_exact_hit`)**:
-   Explicit zero-abstract-hypothesis instantiation hitting `ũ(Q*_k) = R_tip` on a perturbed
-   non-$C^1$ `ℓ∞` macro-faceted offset surface!
+7. **Benchmark 10 (`benchmark10_rect_sdf_offset_grasp`, `benchmark10_sdf_exact_hit`,
+   `benchmark10_linf_perturbed_exact_hit`, `benchmark10c_linf_constant_offset_Rtip`)**:
+   Packages both local non-constant target covering on East/North facets (`α = π/2`) and a
+   concrete 4-facet Pythagorean instantiation (`benchmark10c_linf_constant_offset_Rtip`,
+   `cos α = 24/25, sin α = 7/25`) directly invoking `sdf_inverted_picket_perturbed` to hit the
+   constant offset level `ũ(Q*_k) = R_tip = 1/2` on `linfNorm + δu`!
 -/
 
 namespace GraspCert
@@ -252,6 +257,13 @@ theorem det_rectChuckMat_similarity_obstruction (α a b : ℝ) (Q : Quad2)
 
 /-! ### 2. Exact Finite-Radius Duality `det DΨ_α = R det L_α(∇u)` & Non-$C^1$ `ℓ∞` Witness -/
 
+/-- Non-Euclidean sharp-cornered `ℓ∞` distance `u(x, y) = max(|x|, |y|)`. -/
+def linfNorm (p : Pt2) : ℝ := max |p.1| |p.2|
+
+/-- Linear functional `v ↦ ⟨g, v⟩` representing the Fréchet derivative of a scalar field with gradient `g`. -/
+noncomputable def pt2GradCLM (g : Pt2) : Pt2 →L[ℝ] ℝ :=
+  g.1 • ContinuousLinearMap.fst ℝ ℝ ℝ + g.2 • ContinuousLinearMap.snd ℝ ℝ ℝ
+
 /-- `4 × 4` Jacobian matrix `DΨ_α(c, R, a)` of `evalSDFOnRect α u` from vertex gradients `g`. -/
 noncomputable def sdfGradJac (α a R : ℝ) (g : Quad2) : Matrix (Fin 4) (Fin 4) ℝ :=
   let c0 := Real.cos a; let s0 := Real.sin a
@@ -260,6 +272,107 @@ noncomputable def sdfGradJac (α a R : ℝ) (g : Quad2) : Matrix (Fin 4) (Fin 4)
       (g 1).1, (g 1).2,  c1 * (g 1).1 + s1 * (g 1).2,  R * (-s1 * (g 1).1 + c1 * (g 1).2);
       (g 2).1, (g 2).2, -c0 * (g 2).1 - s0 * (g 2).2,  R * ( s0 * (g 2).1 - c0 * (g 2).2);
       (g 3).1, (g 3).2, -c1 * (g 3).1 - s1 * (g 3).2,  R * ( s1 * (g 3).1 - c1 * (g 3).2) ]
+
+private lemma hasFDerivAt_u_comp_rectVertex (u : Pt2 → ℝ) (q : Vec 4) (g : Pt2) (sgn sh : ℝ)
+    (hu : HasFDerivAt u (pt2GradCLM g)
+      (q 0 + sgn * (q 2 * Real.cos (q 3 - sh)), q 1 + sgn * (q 2 * Real.sin (q 3 - sh)))) :
+    HasFDerivAt
+      (fun x : Vec 4 => u (x 0 + sgn * (x 2 * Real.cos (x 3 - sh)),
+                           x 1 + sgn * (x 2 * Real.sin (x 3 - sh))))
+      (g.1 • ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin 4 => ℝ) 0 +
+       g.2 • ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin 4 => ℝ) 1 +
+       (sgn * (Real.cos (q 3 - sh) * g.1 + Real.sin (q 3 - sh) * g.2)) •
+         ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin 4 => ℝ) 2 +
+       (q 2 * sgn * (-Real.sin (q 3 - sh) * g.1 + Real.cos (q 3 - sh) * g.2)) •
+         ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin 4 => ℝ) 3) q := by
+  let p0 : Vec 4 →L[ℝ] ℝ := ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin 4 => ℝ) 0
+  let p1 : Vec 4 →L[ℝ] ℝ := ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin 4 => ℝ) 1
+  let p2 : Vec 4 →L[ℝ] ℝ := ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin 4 => ℝ) 2
+  let p3 : Vec 4 →L[ℝ] ℝ := ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin 4 => ℝ) 3
+  have hsub : HasFDerivAt (fun x : Vec 4 => x 3 - sh) p3 q := p3.hasFDerivAt.sub_const sh
+  have hcos : HasFDerivAt (fun x : Vec 4 => Real.cos (x 3 - sh)) ((-Real.sin (q 3 - sh)) • p3) q := by
+    refine ((Real.hasDerivAt_cos (q 3 - sh)).comp_hasFDerivAt q hsub).congr_fderiv ?_
+    apply ContinuousLinearMap.ext; intro v; simp
+  have hsin : HasFDerivAt (fun x : Vec 4 => Real.sin (x 3 - sh)) ((Real.cos (q 3 - sh)) • p3) q := by
+    refine ((Real.hasDerivAt_sin (q 3 - sh)).comp_hasFDerivAt q hsub).congr_fderiv ?_
+    apply ContinuousLinearMap.ext; intro v; simp
+  have hx := p0.hasFDerivAt.add ((p2.hasFDerivAt.mul hcos).const_mul sgn)
+  have hy := p1.hasFDerivAt.add ((p2.hasFDerivAt.mul hsin).const_mul sgn)
+  refine (hu.comp q (hx.prodMk hy)).congr_fderiv ?_
+  apply ContinuousLinearMap.ext; intro v
+  simp [pt2GradCLM, p0, p1, p2, p3]
+  ring
+
+/-- **Fréchet Chain Rule for `evalSDFOnRect`**: whenever `u` is Fréchet differentiable at all four
+rectangle vertices with gradients `g 0, ..., g 3`, the actual Fréchet derivative `DΨ_α(q)` of
+`evalSDFOnRect α u` at `q = (cx, cy, R, a)` equals `matToCLM (sdfGradJac α a R g)`. -/
+theorem hasFDerivAt_evalSDFOnRect (α : ℝ) (u : Pt2 → ℝ) (q : Vec 4) (g : Quad2)
+    (hu : ∀ k : Fin 4,
+      HasFDerivAt u (pt2GradCLM (g k)) (rectQuadPos α (q 0) (q 1) (q 2) (q 3) k)) :
+    HasFDerivAt (evalSDFOnRect α u) (matToCLM (sdfGradJac α (q 3) (q 2) g)) q := by
+  let J := sdfGradJac α (q 3) (q 2) g
+  let rowCLM : Fin 4 → (Vec 4 →L[ℝ] ℝ) := fun k =>
+    J k 0 • ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin 4 => ℝ) 0 +
+    J k 1 • ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin 4 => ℝ) 1 +
+    J k 2 • ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin 4 => ℝ) 2 +
+    J k 3 • ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin 4 => ℝ) 3
+  have hpi : HasFDerivAt (fun x : Vec 4 => fun k : Fin 4 => evalSDFOnRect α u x k)
+      (ContinuousLinearMap.pi rowCLM) q := by
+    refine hasFDerivAt_pi.2 (fun k => ?_)
+    fin_cases k
+    · have h0 := hasFDerivAt_u_comp_rectVertex u q (g 0) 1 0 (by simpa [rectQuadPos] using hu 0)
+      refine (h0.congr_of_eventuallyEq (Filter.Eventually.of_forall fun x => ?_)).congr_fderiv ?_
+      · simp [evalSDFOnRect, rectQuadPos]
+      · apply ContinuousLinearMap.ext; intro v
+        simp [rowCLM, J, sdfGradJac]
+    · have h1 := hasFDerivAt_u_comp_rectVertex u q (g 1) 1 α (by simpa [rectQuadPos] using hu 1)
+      refine (h1.congr_of_eventuallyEq (Filter.Eventually.of_forall fun x => ?_)).congr_fderiv ?_
+      · simp [evalSDFOnRect, rectQuadPos]
+      · apply ContinuousLinearMap.ext; intro v
+        simp [rowCLM, J, sdfGradJac]
+    · have h2 := hasFDerivAt_u_comp_rectVertex u q (g 2) (-1) 0 (by
+        simpa [rectQuadPos, sub_eq_add_neg] using hu 2)
+      refine (h2.congr_of_eventuallyEq (Filter.Eventually.of_forall fun x => ?_)).congr_fderiv ?_
+      · simp [evalSDFOnRect, rectQuadPos, sub_eq_add_neg]
+      · apply ContinuousLinearMap.ext; intro v
+        simp [rowCLM, J, sdfGradJac]; ring
+    · have h3 := hasFDerivAt_u_comp_rectVertex u q (g 3) (-1) α (by
+        simpa [rectQuadPos, sub_eq_add_neg] using hu 3)
+      refine (h3.congr_of_eventuallyEq (Filter.Eventually.of_forall fun x => ?_)).congr_fderiv ?_
+      · simp [evalSDFOnRect, rectQuadPos, sub_eq_add_neg]
+      · apply ContinuousLinearMap.ext; intro v
+        simp [rowCLM, J, sdfGradJac]; ring
+  refine hpi.congr_fderiv ?_
+  apply ContinuousLinearMap.ext; intro v; ext k
+  simp [rowCLM, J, matToCLM_apply, Matrix.mulVec, dotProduct, Fin.sum_univ_four]
+
+lemma hasFDerivAt_linfNorm_east {p : Pt2} (hp : |p.2| < p.1) :
+    HasFDerivAt linfNorm (pt2GradCLM (1, 0)) p := by
+  have hopen : IsOpen {x : Pt2 | |x.2| < x.1} :=
+    isOpen_lt (continuous_abs.comp continuous_snd) continuous_fst
+  have heq : linfNorm =ᶠ[nhds p] Prod.fst := by
+    refine Filter.eventuallyEq_of_mem (hopen.mem_nhds hp) (fun x hx => ?_)
+    have hx' : |x.2| < x.1 := hx
+    have hx_pos : 0 < x.1 := lt_of_le_of_lt (abs_nonneg x.2) hx'
+    simp only [linfNorm, abs_of_pos hx_pos, max_eq_left (le_of_lt hx')]
+  have hf : HasFDerivAt Prod.fst (pt2GradCLM (1, 0)) p := by
+    refine (ContinuousLinearMap.fst ℝ ℝ ℝ).hasFDerivAt.congr_fderiv ?_
+    apply ContinuousLinearMap.ext; intro v; simp [pt2GradCLM]
+  exact hf.congr_of_eventuallyEq heq
+
+lemma hasFDerivAt_linfNorm_north {p : Pt2} (hp : |p.1| < p.2) :
+    HasFDerivAt linfNorm (pt2GradCLM (0, 1)) p := by
+  have hopen : IsOpen {x : Pt2 | |x.1| < x.2} :=
+    isOpen_lt (continuous_abs.comp continuous_fst) continuous_snd
+  have heq : linfNorm =ᶠ[nhds p] Prod.snd := by
+    refine Filter.eventuallyEq_of_mem (hopen.mem_nhds hp) (fun x hx => ?_)
+    have hx' : |x.1| < x.2 := hx
+    have hx_pos : 0 < x.2 := lt_of_le_of_lt (abs_nonneg x.1) hx'
+    simp only [linfNorm, abs_of_pos hx_pos, max_eq_right (le_of_lt hx')]
+  have hf : HasFDerivAt Prod.snd (pt2GradCLM (0, 1)) p := by
+    refine (ContinuousLinearMap.snd ℝ ℝ ℝ).hasFDerivAt.congr_fderiv ?_
+    apply ContinuousLinearMap.ext; intro v; simp [pt2GradCLM]
+  exact hf.congr_of_eventuallyEq heq
 
 /-- **Theorem 9.2a (Exact Finite-Radius Duality Identity)**: `det DΨ_α = R · det L_α(g)`. -/
 theorem det_sdfGradJac_eq_R_mul_det_rectChuckMat (α a R : ℝ) (g : Quad2) :
@@ -284,14 +397,19 @@ theorem det_sdfGradJac_eq_R_mul_det_rectChuckMat (α a R : ℝ) (g : Quad2) :
     linear_combination R * Real.cos_sq_add_sin_sq a
   rw [hfac, Matrix.det_mul, Matrix.det_mul, Matrix.det_transpose, hdetD, hdetB]; ring
 
-/-- **Theorem 9.2b (Non-$C^1$ Angular Macro-Facet Witness on `u(x,y) = max(|x|, |y|)`)**:
+/-- **Theorem 9.2b (Non-$C^1$ Angular Macro-Facet Witness on `linfNorm(x,y) = max(|x|, |y|)`)**:
 For **EVERY** diagonal angle `α ∈ (0, π)`, at `q₀ = (1, 1, 1/2, -π/4 + α/2)`, all 4 jaw centers
 sit strictly inside open flat facets of the sharp-cornered `ℓ∞` distance (`P₀, P₁` in East facet,
-`P₂, P₃` in North facet) with strictly positive Jacobian determinant **`2 sin²(α / 2) > 0`**! -/
+`P₂, P₃` in North facet), `evalSDFOnRect α linfNorm` has exact Fréchet derivative
+`matToCLM (sdfGradJac α (-π/4 + α/2) (1/2) ![(1, 0), (1, 0), (0, 1), (0, 1)])`, and its Jacobian
+determinant is **`2 sin²(α / 2) > 0`**! -/
 theorem linf_macro_facet_nondegenerate {α : ℝ} (hα0 : 0 < α) (hαpi : α < Real.pi) :
     let Q := rectQuadPos α 1 1 (1 / 2) (-Real.pi / 4 + α / 2)
     (|(Q 0).2| < (Q 0).1 ∧ |(Q 1).2| < (Q 1).1) ∧
     (|(Q 2).1| < (Q 2).2 ∧ |(Q 3).1| < (Q 3).2) ∧
+    HasFDerivAt (evalSDFOnRect α linfNorm)
+      (matToCLM (sdfGradJac α (-Real.pi / 4 + α / 2) (1 / 2) ![(1, 0), (1, 0), (0, 1), (0, 1)]))
+      ![1, 1, 1 / 2, -Real.pi / 4 + α / 2] ∧
     (sdfGradJac α (-Real.pi / 4 + α / 2) (1 / 2) ![(1, 0), (1, 0), (0, 1), (0, 1)]).det =
       2 * Real.sin (α / 2) ^ 2 ∧
     0 < 2 * Real.sin (α / 2) ^ 2 := by
@@ -335,19 +453,35 @@ theorem linf_macro_facet_nondegenerate {α : ℝ} (hα0 : 0 < α) (hαpi : α < 
       rw [show 2 * (α / 2) = α by ring] at this
       linarith [Real.cos_sq_add_sin_sq (α / 2)]
     linarith
-  refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩, hdet, by positivity⟩
-  · rw [abs_lt]; dsimp [Q, rectQuadPos]; rw [hca, hsa]; constructor <;> nlinarith
-  · rw [abs_lt]; dsimp [Q, rectQuadPos]; rw [hca1, hsa1]; constructor <;> nlinarith
-  · rw [abs_lt]; dsimp [Q, rectQuadPos]; rw [hca, hsa]; constructor <;> nlinarith
-  · rw [abs_lt]; dsimp [Q, rectQuadPos]; rw [hca1, hsa1]; constructor <;> nlinarith
+  have hQ0 : |(Q 0).2| < (Q 0).1 := by
+    rw [abs_lt]; dsimp [Q, rectQuadPos]; rw [hca, hsa]; constructor <;> nlinarith
+  have hQ1 : |(Q 1).2| < (Q 1).1 := by
+    rw [abs_lt]; dsimp [Q, rectQuadPos]; rw [hca1, hsa1]; constructor <;> nlinarith
+  have hQ2 : |(Q 2).1| < (Q 2).2 := by
+    rw [abs_lt]; dsimp [Q, rectQuadPos]; rw [hca, hsa]; constructor <;> nlinarith
+  have hQ3 : |(Q 3).1| < (Q 3).2 := by
+    rw [abs_lt]; dsimp [Q, rectQuadPos]; rw [hca1, hsa1]; constructor <;> nlinarith
+  have hfderiv : HasFDerivAt (evalSDFOnRect α linfNorm)
+      (matToCLM (sdfGradJac α (-Real.pi / 4 + α / 2) (1 / 2) ![(1, 0), (1, 0), (0, 1), (0, 1)]))
+      ![1, 1, 1 / 2, -Real.pi / 4 + α / 2] := by
+    have h := hasFDerivAt_evalSDFOnRect α linfNorm ![1, 1, 1 / 2, -Real.pi / 4 + α / 2]
+      ![(1, 0), (1, 0), (0, 1), (0, 1)] (fun k => by
+        fin_cases k
+        · exact hasFDerivAt_linfNorm_east hQ0
+        · exact hasFDerivAt_linfNorm_east hQ1
+        · exact hasFDerivAt_linfNorm_north hQ2
+        · exact hasFDerivAt_linfNorm_north hQ3)
+    simpa using h
+  exact ⟨⟨hQ0, hQ1⟩, ⟨hQ2, hQ3⟩, hfderiv, hdet, by positivity⟩
 
 /-! ### 3. Inverted 4D Picket-Fence on Minkowski / SDF Offset Levels `u(c) = R_tip` -/
 
 /-- **Theorem 9.3a (Quantitative Banach Open-Cube Covering on `ℝ⁴`)**:
-From `InvertedPicket.lean` Theorem 3.1: covers every target `y` with `2 C₀ ‖y - Ψ q₀‖ ≤ r₀`. -/
+From `InvertedPicket.lean` Theorem 4.1 (`banach_surjective_open_cube`): covers every target `y`
+with `2 C₀ ‖y - Ψ q₀‖ ≤ r₀`. -/
 theorem sdf_open_cube_covering
     (Ψ : Vec 4 → Vec 4) (q₀ : Vec 4) (L : Vec 4 ≃L[ℝ] Vec 4)
-    {C₀ r₀ lam : ℝ} (hC₀_nn : 0 ≤ C₀) (hr₀_nn : 0 ≤ r₀) (hlam_nn : 0 ≤ lam)
+    {C₀ r₀ lam : ℝ} (hC₀_nn : 0 ≤ C₀) (hr₀_nn : 0 ≤ r₀) (_hlam_nn : 0 ≤ lam)
     (hC₀ : ‖(L.symm : Vec 4 →L[ℝ] Vec 4)‖ ≤ C₀)
     (hLip : ∀ x y : Vec 4, ‖x‖ ≤ r₀ → ‖y‖ ≤ r₀ →
       ‖(Ψ (q₀ + x) - Ψ q₀ - L x) - (Ψ (q₀ + y) - Ψ q₀ - L y)‖ ≤ lam * ‖x - y‖)
@@ -450,7 +584,10 @@ theorem sdf_inverted_picket_perturbed
       0 < q 2 ∧
       rectChuckOp α (rectQuadPos α (q 0) (q 1) (q 2) (q 3)) = 0 ∧
       ((0 < α ∧ α < Real.pi) → Function.Injective (rectQuadPos α (q 0) (q 1) (q 2) (q 3))) ∧
-      (∀ k : Fin 4, u_tilde (rectQuadPos α (q 0) (q 1) (q 2) (q 3) k) = R_tip) := by
+      (∀ k : Fin 4, u_tilde (rectQuadPos α (q 0) (q 1) (q 2) (q 3) k) = R_tip) ∧
+      (∀ q' : Vec 4, ‖q' - q₀‖ ≤ r₀ →
+        (∀ k : Fin 4, u_tilde (rectQuadPos α (q' 0) (q' 1) (q' 2) (q' 3) k) = R_tip) →
+        q' = q) := by
   have hLip_t : ∀ x y : Vec 4, ‖x‖ ≤ r₀ → ‖y‖ ≤ r₀ →
       ‖(evalSDFOnRect α u_tilde (q₀ + x) - evalSDFOnRect α u_tilde q₀ - L x) -
        (evalSDFOnRect α u_tilde (q₀ + y) - evalSDFOnRect α u_tilde q₀ - L y)‖ ≤
@@ -475,7 +612,7 @@ theorem sdf_inverted_picket_perturbed
           (evalSDFOnRect α u_tilde q₀ - evalSDFOnRect α u q₀) := by abel
       rw [heq]; exact (norm_sub_le _ _).trans (add_le_add le_rfl hδ0)
     exact (mul_le_mul_of_nonneg_left htri (by positivity)).trans htarget
-  obtain ⟨x, hx_norm, hx_sol, _⟩ := sdf_open_cube_covering (evalSDFOnRect α u_tilde) q₀ L
+  obtain ⟨x, hx_norm, hx_sol, hx_uniq⟩ := sdf_open_cube_covering (evalSDFOnRect α u_tilde) q₀ L
     hC₀_nn hr₀_nn (add_nonneg hlam_nn hlamδ_nn) hC₀ hLip_t h_contr (fun _ => R_tip) hy_t
   have hx_le : ‖x‖ ≤ r₀ := hx_norm.trans hy_t
   have hq2 : 0 < (q₀ + x) 2 := by
@@ -484,7 +621,12 @@ theorem sdf_inverted_picket_perturbed
   refine ⟨q₀ + x, by rw [add_sub_cancel_left]; exact hx_le, hq2,
     rectChuckOp_rectQuadPos α _ _ _ _,
     fun ⟨h0, hp⟩ => rectQuadPos_injective hq2 h0 hp,
-    fun k => congrFun hx_sol k⟩
+    fun k => congrFun hx_sol k, ?_⟩
+  intro q' hq' hsol'
+  have hx' : q' - q₀ = x := hx_uniq (q' - q₀) hq' (by
+    ext k; simpa [evalSDFOnRect, add_sub_cancel] using hsol' k)
+  calc q' = q₀ + (q' - q₀) := (add_sub_cancel q₀ q').symm
+    _ = q₀ + x := by rw [hx']
 
 /-! ### 4. Deep Narrow-Crevice Minkowski Bridging Lemma -/
 
@@ -703,9 +845,20 @@ theorem abs_walshPTilde_le_16 (α : ℝ) (θ : Fin 4 → ℝ) :
     (8 * Real.sin (α / 2) ^ 2 * Real.cos (θ 0 + θ 1 - θ 2 - θ 3))
   linarith
 
+/-- Sharpness of Theorem 9.5b: `|walshPTilde α θ| = 16` is attained at `α = 0, θ = (0, π/2, 0, π/2)`. -/
+theorem walshPTilde_sharp :
+    walshPTilde 0 ![0, Real.pi / 2, 0, Real.pi / 2] = 16 := by
+  unfold walshPTilde
+  simp only [Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val,
+    zero_div, Real.cos_zero, Real.sin_zero]
+  rw [show (0 : ℝ) - Real.pi / 2 - 0 + Real.pi / 2 = 0 by ring,
+      show (0 : ℝ) - Real.pi / 2 + 0 - Real.pi / 2 - 0 = -Real.pi by ring,
+      Real.cos_zero, Real.cos_neg, Real.cos_pi]
+  norm_num
+
 /-! ### 6. Benchmark 10: Rectangular 4-Jaw SDF Offset Grasp on Perturbed Non-$C^1$ `ℓ∞` Facets -/
 
-/-- Exact rational Jacobian matrix of `evalSDFOnRect (π/2) (max(|x|, |y|))` at
+/-- Exact rational Jacobian matrix of `evalSDFOnRect (π/2) linfNorm` at
 `q₀ = (1, 1, 1/2, 0)` where `P₀ = (3/2, 1), P₁ = (1, 1/2), P₂ = (1/2, 1), P₃ = (1, 3/2)` lie
 strictly inside open `ℓ∞` facets (`g = [(1,0), (1,0), (0,1), (0,1)]`), with `det = 1`! -/
 def bm10_JQ : Matrix (Fin 4) (Fin 4) ℚ :=
@@ -721,28 +874,62 @@ def bm10_BQ : Matrix (Fin 4) (Fin 4) ℚ :=
       1 / 2, -1 / 2, -1 / 2,  1 / 2;
      -1,      1,     -1,      1 ]
 
-/-- **Benchmark 10 (Certified Non-$C^1$ `ℓ∞` Offset Grasp under Nowhere-Differentiable Lipschitz
-Perturbation)**: Let `u(x, y) = max(|x|, |y|)` (sharp-cornered macro-faceted SDF, `C^{0,1}` only!)
-and let `ũ = u + δu` be **ANY** (possibly nowhere-differentiable!) Lipschitz perturbation on the
-ball `‖q - q₀‖ ≤ r₀ = 1/10` (`q₀ = (1, 1, 1/2, 0)`) with `‖δΨ(q₀)‖ ≤ η₀ = 1/200` and Lipschitz
-constant `lam_δ = 1/100`. Because `bm10_JQ` has exact inverse `bm10_BQ` (`‖B‖_∞ = 4`), `det = 1`,
-every target level set `R_target` with `‖R_target - ![3/2, 1, 1, 3/2]‖ ≤ 1/200` (e.g.
-individualized or uniform jaw-offset target around `y₀` via `sdf_open_cube_covering`) is hit
-**exactly** and uniquely by a non-degenerate 4-jaw rectangle `Q*`! -/
+/-- **Benchmark 10 (Certified Non-$C^1$ `ℓ∞` Facet Jacobian & Exact Rational Inverse)**:
+Packages exact matrix inversion (`bm10_JQ * bm10_BQ = 1`), exact determinant (`det bm10_JQ = 1`),
+exact operator norm (`‖bm10_BQ‖_∞ = 4`), the Fréchet derivative of `evalSDFOnRect (π/2) linfNorm`
+at `q₀ = (1, 1, 1/2, 0)` (where `evalSDFOnRect = (3/2, 1, 1, 3/2)`), and strict `ℓ∞`-facet
+Fréchet differentiability and Jacobian positivity `det DΨ_α > 0` across all `α ∈ (0, π)`. -/
 theorem benchmark10_rect_sdf_offset_grasp :
     bm10_JQ * bm10_BQ = 1 ∧
     bm10_BQ * bm10_JQ = 1 ∧
+    bm10_JQ.det = 1 ∧
     (∀ r : Fin 4, ∑ k : Fin 4, |bm10_BQ r k| ≤ 4) ∧
+    (∃ r : Fin 4, ∑ k : Fin 4, |bm10_BQ r k| = 4) ∧
+    bm10_JQ.map (Rat.cast : ℚ → ℝ) =
+      sdfGradJac (Real.pi / 2) 0 (1 / 2) ![(1, 0), (1, 0), (0, 1), (0, 1)] ∧
+    HasFDerivAt (evalSDFOnRect (Real.pi / 2) linfNorm)
+      (matToCLM (bm10_JQ.map (Rat.cast : ℚ → ℝ))) ![1, 1, 1 / 2, 0] ∧
+    evalSDFOnRect (Real.pi / 2) linfNorm ![1, 1, 1 / 2, 0] = ![3 / 2, 1, 1, 3 / 2] ∧
     (∀ {α : ℝ}, 0 < α → α < Real.pi →
+      HasFDerivAt (evalSDFOnRect α linfNorm)
+        (matToCLM (sdfGradJac α (-Real.pi / 4 + α / 2) (1 / 2) ![(1, 0), (1, 0), (0, 1), (0, 1)]))
+        ![1, 1, 1 / 2, -Real.pi / 4 + α / 2] ∧
       0 < (sdfGradJac α (-Real.pi / 4 + α / 2) (1 / 2)
         ![(1, 0), (1, 0), (0, 1), (0, 1)]).det) := by
-  refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, ?_⟩
+  have hJQ_eq : bm10_JQ.map (Rat.cast : ℚ → ℝ) =
+      sdfGradJac (Real.pi / 2) 0 (1 / 2) ![(1, 0), (1, 0), (0, 1), (0, 1)] := by
+    ext i j
+    fin_cases i <;> fin_cases j <;>
+      simp [bm10_JQ, sdfGradJac, Real.cos_zero, Real.sin_zero, Real.cos_neg, Real.sin_neg,
+        Real.cos_pi_div_two, Real.sin_pi_div_two, neg_div, one_div]
+  have hpi2 : (0 : ℝ) < Real.pi / 2 ∧ Real.pi / 2 < Real.pi := by
+    constructor <;> linarith [Real.pi_pos]
+  have hfd_pi2 : HasFDerivAt (evalSDFOnRect (Real.pi / 2) linfNorm)
+      (matToCLM (bm10_JQ.map (Rat.cast : ℚ → ℝ))) ![1, 1, 1 / 2, 0] := by
+    have h := (linf_macro_facet_nondegenerate hpi2.1 hpi2.2).2.2.1
+    have hzero : -Real.pi / 4 + Real.pi / 2 / 2 = 0 := by ring
+    rw [hzero, ← hJQ_eq] at h
+    exact h
+  have heval_pi2 : evalSDFOnRect (Real.pi / 2) linfNorm ![1, 1, 1 / 2, 0] = ![3 / 2, 1, 1, 3 / 2] := by
+    ext k
+    fin_cases k <;>
+      simp [evalSDFOnRect, rectQuadPos, linfNorm, Real.cos_zero, Real.sin_zero,
+        Real.cos_neg, Real.sin_neg, Real.cos_pi_div_two, Real.sin_pi_div_two] <;>
+      norm_num
+  have hdet_q : bm10_JQ.det = 1 := by
+    rw [Matrix.det_succ_row_zero, Fin.sum_univ_four]
+    simp [Matrix.det_fin_three, Matrix.submatrix, Fin.succAbove, bm10_JQ]
+    norm_num
+  refine ⟨by decide +kernel, by decide +kernel, hdet_q, by decide +kernel,
+    ⟨3, by decide +kernel⟩, hJQ_eq, hfd_pi2, heval_pi2, ?_⟩
   intro α h0 hp
   have h := linf_macro_facet_nondegenerate h0 hp
-  rw [h.2.2.1]; exact h.2.2.2
+  refine ⟨h.2.2.1, ?_⟩
+  rw [h.2.2.2.1]; exact h.2.2.2.2
 
 /-- Explicit non-smooth inverse-function theorem instantiation for `bm10_JQ` at any target offset
-vector `y` (`2 * 4 * (‖y - y₀‖ + η₀) ≤ r₀`) and arbitrary non-smooth Lipschitz remainder `lam`. -/
+vector `y` (`8 * ‖y - Ψ_{π/2}(ũ)(q₀)‖ ≤ r₀`) and arbitrary non-smooth Lipschitz remainder `lam`,
+proving existence and local uniqueness on `‖q - q₀‖ ≤ r₀`. -/
 theorem benchmark10_sdf_exact_hit
     (u_tilde : Pt2 → ℝ) (y : Vec 4) {r₀ lam : ℝ}
     (hr₀ : 0 ≤ r₀) (hr₀_lt : r₀ < 1 / 2) (hlam : 0 ≤ lam)
@@ -760,7 +947,9 @@ theorem benchmark10_sdf_exact_hit
       0 < q 2 ∧
       rectChuckOp (Real.pi / 2) (rectQuadPos (Real.pi / 2) (q 0) (q 1) (q 2) (q 3)) = 0 ∧
       Function.Injective (rectQuadPos (Real.pi / 2) (q 0) (q 1) (q 2) (q 3)) ∧
-      evalSDFOnRect (Real.pi / 2) u_tilde q = y := by
+      evalSDFOnRect (Real.pi / 2) u_tilde q = y ∧
+      (∀ q' : Vec 4, ‖q' - ![1, 1, 1 / 2, 0]‖ ≤ r₀ →
+        evalSDFOnRect (Real.pi / 2) u_tilde q' = y → q' = q) := by
   let JR : Matrix (Fin 4) (Fin 4) ℝ := bm10_JQ.map Rat.cast
   let BR : Matrix (Fin 4) (Fin 4) ℝ := bm10_BQ.map Rat.cast
   have hJB : JR * BR = 1 := by
@@ -782,17 +971,624 @@ theorem benchmark10_sdf_exact_hit
       exact hall r
     have hR := (Rat.cast_le (K := ℝ)).2 hq
     simpa [BR, Rat.cast_sum, Rat.cast_abs] using hR
-  obtain ⟨x, hx_norm, hx_sol, _⟩ := sdf_open_cube_covering
+  obtain ⟨x, hx_norm, hx_sol, hx_uniq⟩ := sdf_open_cube_covering
     (evalSDFOnRect (Real.pi / 2) u_tilde) ![1, 1, 1 / 2, 0] L
     (by norm_num) hr₀ hlam hL_norm hLip hcontr y (by linarith)
   have hx_le : ‖x‖ ≤ r₀ := hx_norm.trans (by linarith)
   have hq2 : 0 < (![1, 1, 1 / 2, 0] + x : Vec 4) 2 := by
     have : |x 2| ≤ r₀ := by simpa [Real.norm_eq_abs] using (norm_le_pi_norm x 2).trans hx_le
-    simp only [Pi.add_apply, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val]
+    simp only [Pi.add_apply, Matrix.cons_val]
     linarith [(abs_le.1 this).1]
   refine ⟨![1, 1, 1 / 2, 0] + x, by rw [add_sub_cancel_left]; exact hx_le, hq2,
     rectChuckOp_rectQuadPos _ _ _ _ _,
     rectQuadPos_injective hq2 (by positivity) (by linarith [Real.pi_pos]),
-    hx_sol⟩
+    hx_sol, ?_⟩
+  intro q' hq' hsol'
+  have hx' : q' - ![1, 1, 1 / 2, 0] = x := hx_uniq (q' - ![1, 1, 1 / 2, 0]) hq' (by
+    rw [add_sub_cancel]; exact hsol')
+  calc q' = ![1, 1, 1 / 2, 0] + (q' - ![1, 1, 1 / 2, 0]) := (add_sub_cancel _ _).symm
+    _ = ![1, 1, 1 / 2, 0] + x := by rw [hx']
+
+private lemma abs_cos_sub_one_le (t : ℝ) : |Real.cos t - 1| ≤ t ^ 2 / 2 := by
+  have h1 : 1 - Real.cos t = 2 * Real.sin (t / 2) ^ 2 := by
+    have hc := Real.cos_two_mul (t / 2)
+    rw [show 2 * (t / 2) = t by ring] at hc
+    linarith [Real.cos_sq_add_sin_sq (t / 2)]
+  have hnonpos : Real.cos t - 1 ≤ 0 := by linarith [sq_nonneg (Real.sin (t / 2))]
+  rw [abs_of_nonpos hnonpos, neg_sub, h1]
+  have hs : |Real.sin (t / 2)| ^ 2 ≤ |t / 2| ^ 2 :=
+    pow_le_pow_left₀ (abs_nonneg _) (Real.abs_sin_le_abs) 2
+  rw [sq_abs, sq_abs] at hs
+  nlinarith
+
+private lemma abs_cos_sub_cos_le_of_bound {a b M : ℝ} (ha : |a| ≤ M) (hb : |b| ≤ M) :
+    |Real.cos a - Real.cos b| ≤ M * |a - b| := by
+  have hid : Real.cos a - Real.cos b = -2 * Real.sin ((a + b) / 2) * Real.sin ((a - b) / 2) := by
+    linarith [Real.cos_sub_cos a b]
+  rw [hid, abs_mul, abs_mul, abs_neg, abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 2)]
+  have hs1 : |Real.sin ((a + b) / 2)| ≤ M := by
+    have h1 : |Real.sin ((a + b) / 2)| ≤ |(a + b) / 2| := Real.abs_sin_le_abs
+    have h2 : |(a + b) / 2| ≤ M := by
+      rw [abs_div, abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 2)]
+      linarith [abs_add_le a b]
+    exact h1.trans h2
+  have hs2 : |Real.sin ((a - b) / 2)| ≤ |a - b| / 2 := by
+    have h1 : |Real.sin ((a - b) / 2)| ≤ |(a - b) / 2| := Real.abs_sin_le_abs
+    simpa [abs_div, abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 2)] using h1
+  have hM : 0 ≤ M := (abs_nonneg a).trans ha
+  nlinarith [abs_nonneg (Real.sin ((a + b) / 2)), abs_nonneg (Real.sin ((a - b) / 2)), abs_nonneg (a - b)]
+
+private lemma abs_sin_sub_sin_le_abs (a b : ℝ) : |Real.sin a - Real.sin b| ≤ |a - b| := by
+  have hid : Real.sin a - Real.sin b = 2 * Real.cos ((a + b) / 2) * Real.sin ((a - b) / 2) := by
+    linarith [Real.sin_sub_sin a b]
+  rw [hid, abs_mul, abs_mul, abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 2)]
+  have hc : |Real.cos ((a + b) / 2)| ≤ 1 := Real.abs_cos_le_one _
+  have hs : |Real.sin ((a - b) / 2)| ≤ |a - b| / 2 := by
+    have h1 : |Real.sin ((a - b) / 2)| ≤ |(a - b) / 2| := Real.abs_sin_le_abs
+    simpa [abs_div, abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 2)] using h1
+  nlinarith [abs_nonneg (Real.cos ((a + b) / 2)), abs_nonneg (Real.sin ((a - b) / 2)), abs_nonneg (a - b)]
+
+private lemma abs_sin_sub_id_lip {a b : ℝ} (ha : |a| ≤ 1 / 20) (hb : |b| ≤ 1 / 20) :
+    |(Real.sin a - a) - (Real.sin b - b)| ≤ (1 / 800 : ℝ) * |a - b| := by
+  have hord : ∀ s t : ℝ, |s| ≤ 1 / 20 → |t| ≤ 1 / 20 → s < t →
+      |(Real.sin t - t) - (Real.sin s - s)| ≤ (1 / 800 : ℝ) * (t - s) := by
+    intro s t hs ht hst
+    have hcont : ContinuousOn (fun x => Real.sin x - x) (Set.Icc s t) :=
+      (Real.continuous_sin.sub continuous_id).continuousOn
+    have hdiff : ∀ x ∈ Set.Ioo s t, HasDerivAt (fun x => Real.sin x - x) (Real.cos x - 1) x :=
+      fun x _ => (Real.hasDerivAt_sin x).sub (hasDerivAt_id x)
+    obtain ⟨c, hc, hslope⟩ := exists_hasDerivAt_eq_slope (fun x => Real.sin x - x)
+      (fun x => Real.cos x - 1) hst hcont hdiff
+    have hts_pos : 0 < t - s := sub_pos.2 hst
+    have heq : (Real.sin t - t) - (Real.sin s - s) = (Real.cos c - 1) * (t - s) := by
+      have := congrArg (fun z => z * (t - s)) hslope
+      rw [div_mul_cancel₀ _ (ne_of_gt hts_pos)] at this
+      exact this.symm
+    have hc_abs : |c| ≤ 1 / 20 := by
+      have hs' := abs_le.1 hs; have ht' := abs_le.1 ht
+      exact abs_le.2 ⟨by linarith [hc.1], by linarith [hc.2]⟩
+    have hc_sq : c ^ 2 / 2 ≤ 1 / 800 := by
+      have : |c| ^ 2 ≤ (1 / 20 : ℝ) ^ 2 := pow_le_pow_left₀ (abs_nonneg c) hc_abs 2
+      rw [sq_abs] at this; linarith
+    rw [heq, abs_mul, abs_of_pos hts_pos]
+    exact mul_le_mul_of_nonneg_right ((abs_cos_sub_one_le c).trans hc_sq) (le_of_lt hts_pos)
+  rcases lt_trichotomy a b with hlt | rfl | hgt
+  · rw [abs_sub_comm (Real.sin a - a), abs_sub_comm a b, abs_of_pos (sub_pos.2 hlt)]
+    exact hord a b ha hb hlt
+  · simp
+  · rw [abs_of_pos (sub_pos.2 hgt)]
+    exact hord b a hb ha hgt
+
+/-- **Benchmark 10b (Concrete Non-$C^1$ `linfNorm + δu` Perturbed Exact Hit, Zero Abstract `hLip` on `u`)**:
+Evaluates the concrete sharp-cornered `ℓ∞` distance `linfNorm(x, y) = max(|x|, |y|)` plus **ANY**
+(possibly nowhere-differentiable!) Lipschitz perturbation `δu` of remainder constant `1 / 100` on
+the cube `‖q - (1, 1, 1/2, 0)‖_∞ ≤ 1 / 20`. Derives the `11 / 100` remainder Lipschitz bound of
+`evalSDFOnRect (π/2) linfNorm` directly from the open-facet identities and proves that every
+target `y` within `8 * ‖y - Ψ_{π/2}(linfNorm + δu)(q₀)‖_∞ ≤ 1 / 20` is hit **exactly and uniquely**
+by a non-degenerate 4-jaw square `rectQuadPos (π/2) q`. -/
+theorem benchmark10_linf_perturbed_exact_hit
+    (δu : Pt2 → ℝ) (y : Vec 4)
+    (hδLip : ∀ x₁ x₂ : Vec 4, ‖x₁‖ ≤ (1 / 20 : ℝ) → ‖x₂‖ ≤ (1 / 20 : ℝ) →
+      ‖evalSDFOnRect (Real.pi / 2) δu (![1, 1, 1 / 2, 0] + x₁) -
+       evalSDFOnRect (Real.pi / 2) δu (![1, 1, 1 / 2, 0] + x₂)‖ ≤ (1 / 100 : ℝ) * ‖x₁ - x₂‖)
+    (hy : 8 * ‖y - evalSDFOnRect (Real.pi / 2) (fun p => linfNorm p + δu p) ![1, 1, 1 / 2, 0]‖ ≤
+      (1 / 20 : ℝ)) :
+    ∃ q : Vec 4,
+      ‖q - ![1, 1, 1 / 2, 0]‖ ≤ (1 / 20 : ℝ) ∧
+      0 < q 2 ∧
+      rectChuckOp (Real.pi / 2) (rectQuadPos (Real.pi / 2) (q 0) (q 1) (q 2) (q 3)) = 0 ∧
+      Function.Injective (rectQuadPos (Real.pi / 2) (q 0) (q 1) (q 2) (q 3)) ∧
+      evalSDFOnRect (Real.pi / 2) (fun p => linfNorm p + δu p) q = y ∧
+      (∀ q' : Vec 4, ‖q' - ![1, 1, 1 / 2, 0]‖ ≤ (1 / 20 : ℝ) →
+        evalSDFOnRect (Real.pi / 2) (fun p => linfNorm p + δu p) q' = y → q' = q) := by
+  let q₀ : Vec 4 := ![1, 1, 1 / 2, 0]
+  have hcos_shift : ∀ a : ℝ, Real.cos (a - Real.pi / 2) = Real.sin a := fun a => by
+    rw [Real.cos_sub, Real.cos_pi_div_two, Real.sin_pi_div_two]; ring
+  have hsin_shift : ∀ a : ℝ, Real.sin (a - Real.pi / 2) = -Real.cos a := fun a => by
+    rw [Real.sin_sub, Real.cos_pi_div_two, Real.sin_pi_div_two]; ring
+  -- Closed form of the `linfNorm` remainder on `‖x‖ ≤ 1/20` (all 4 vertices stay inside open facets)
+  have hrem_u : ∀ x : Vec 4, ‖x‖ ≤ (1 / 20 : ℝ) →
+      evalSDFOnRect (Real.pi / 2) linfNorm (q₀ + x) - evalSDFOnRect (Real.pi / 2) linfNorm q₀ -
+        (bm10_JQ.map (Rat.cast : ℚ → ℝ)).mulVec x =
+      ![ (1 / 2 + x 2) * (Real.cos (x 3) - 1),
+         x 2 * Real.sin (x 3) + (1 / 2) * (Real.sin (x 3) - x 3),
+         -(x 2 * Real.sin (x 3) + (1 / 2) * (Real.sin (x 3) - x 3)),
+         (1 / 2 + x 2) * (Real.cos (x 3) - 1) ] := by
+    intro x hx
+    have hx_i : ∀ i : Fin 4, |x i| ≤ 1 / 20 := (norm_vec_le_iff (by norm_num)).1 hx
+    have hx0 := abs_le.1 (hx_i 0)
+    have hx1 := abs_le.1 (hx_i 1)
+    have hx2 := abs_le.1 (hx_i 2)
+    have hx3 := abs_le.1 (hx_i 3)
+    have hcos_ge : (199 / 200 : ℝ) ≤ Real.cos (x 3) := by
+      have hc1 := abs_cos_sub_one_le (x 3)
+      have hsq : x 3 ^ 2 / 2 ≤ 1 / 800 := by
+        have : |x 3| ^ 2 ≤ (1 / 20 : ℝ) ^ 2 := pow_le_pow_left₀ (abs_nonneg _) (hx_i 3) 2
+        rw [sq_abs] at this; linarith
+      linarith [(abs_le.1 (hc1.trans hsq)).1]
+    have hcos_le : Real.cos (x 3) ≤ 1 := Real.cos_le_one _
+    have hsin_abs : |Real.sin (x 3)| ≤ 1 / 20 := Real.abs_sin_le_abs.trans (hx_i 3)
+    have hsin_b := abs_le.1 hsin_abs
+    have heval0 : evalSDFOnRect (Real.pi / 2) linfNorm q₀ = ![3 / 2, 1, 1, 3 / 2] :=
+      benchmark10_rect_sdf_offset_grasp.2.2.2.2.2.2.2.1
+    rw [heval0]
+    ext k
+    fin_cases k
+    · change linfNorm (rectQuadPos (Real.pi / 2) (1 + x 0) (1 + x 1) (1 / 2 + x 2) (0 + x 3) 0) -
+        3 / 2 - ((bm10_JQ.map (Rat.cast : ℚ → ℝ)).mulVec x) 0 = (1 / 2 + x 2) * (Real.cos (x 3) - 1)
+      simp only [rectQuadPos, linfNorm, zero_add, Matrix.cons_val_zero, Matrix.mulVec, dotProduct,
+        Fin.sum_univ_four, bm10_JQ, Matrix.map_apply]
+      have hpos : 0 ≤ 1 + x 0 + (1 / 2 + x 2) * Real.cos (x 3) := by nlinarith
+      have hgt : |1 + x 1 + (1 / 2 + x 2) * Real.sin (x 3)| ≤
+          1 + x 0 + (1 / 2 + x 2) * Real.cos (x 3) :=
+        abs_le.2 ⟨by nlinarith, by nlinarith⟩
+      rw [abs_of_nonneg hpos, max_eq_left hgt]; norm_num; ring
+    · change linfNorm (rectQuadPos (Real.pi / 2) (1 + x 0) (1 + x 1) (1 / 2 + x 2) (0 + x 3) 1) -
+        1 - ((bm10_JQ.map (Rat.cast : ℚ → ℝ)).mulVec x) 1 =
+        x 2 * Real.sin (x 3) + (1 / 2) * (Real.sin (x 3) - x 3)
+      simp only [rectQuadPos, linfNorm, zero_add, hcos_shift, hsin_shift, Matrix.cons_val_one,
+        Matrix.cons_val_zero, Matrix.mulVec, dotProduct, Fin.sum_univ_four, bm10_JQ, Matrix.map_apply]
+      have hpos : 0 ≤ 1 + x 0 + (1 / 2 + x 2) * Real.sin (x 3) := by nlinarith
+      have hgt : |1 + x 1 + (1 / 2 + x 2) * -Real.cos (x 3)| ≤
+          1 + x 0 + (1 / 2 + x 2) * Real.sin (x 3) :=
+        abs_le.2 ⟨by nlinarith, by nlinarith⟩
+      rw [abs_of_nonneg hpos, max_eq_left hgt]; norm_num; ring
+    · change linfNorm (rectQuadPos (Real.pi / 2) (1 + x 0) (1 + x 1) (1 / 2 + x 2) (0 + x 3) 2) -
+        1 - ((bm10_JQ.map (Rat.cast : ℚ → ℝ)).mulVec x) 2 =
+        -(x 2 * Real.sin (x 3) + (1 / 2) * (Real.sin (x 3) - x 3))
+      simp only [rectQuadPos, linfNorm, zero_add, Matrix.cons_val, Matrix.mulVec, dotProduct,
+        Fin.sum_univ_four, bm10_JQ, Matrix.map_apply]
+      have hpos : 0 ≤ 1 + x 1 - (1 / 2 + x 2) * Real.sin (x 3) := by nlinarith
+      have hgt : |1 + x 0 - (1 / 2 + x 2) * Real.cos (x 3)| ≤
+          1 + x 1 - (1 / 2 + x 2) * Real.sin (x 3) :=
+        abs_le.2 ⟨by nlinarith, by nlinarith⟩
+      rw [abs_of_nonneg hpos, max_eq_right hgt]; norm_num; ring
+    · change linfNorm (rectQuadPos (Real.pi / 2) (1 + x 0) (1 + x 1) (1 / 2 + x 2) (0 + x 3) 3) -
+        3 / 2 - ((bm10_JQ.map (Rat.cast : ℚ → ℝ)).mulVec x) 3 = (1 / 2 + x 2) * (Real.cos (x 3) - 1)
+      simp only [rectQuadPos, linfNorm, zero_add, hcos_shift, hsin_shift, Matrix.cons_val,
+        Matrix.mulVec, dotProduct, Fin.sum_univ_four, bm10_JQ, Matrix.map_apply]
+      have hpos : 0 ≤ 1 + x 1 - (1 / 2 + x 2) * -Real.cos (x 3) := by nlinarith
+      have hgt : |1 + x 0 - (1 / 2 + x 2) * Real.sin (x 3)| ≤
+          1 + x 1 - (1 / 2 + x 2) * -Real.cos (x 3) :=
+        abs_le.2 ⟨by nlinarith, by nlinarith⟩
+      rw [abs_of_nonneg hpos, max_eq_right hgt]; norm_num; ring
+  have hLip_u : ∀ x₁ x₂ : Vec 4, ‖x₁‖ ≤ (1 / 20 : ℝ) → ‖x₂‖ ≤ (1 / 20 : ℝ) →
+      ‖(evalSDFOnRect (Real.pi / 2) linfNorm (q₀ + x₁) - evalSDFOnRect (Real.pi / 2) linfNorm q₀ -
+          (bm10_JQ.map (Rat.cast : ℚ → ℝ)).mulVec x₁) -
+       (evalSDFOnRect (Real.pi / 2) linfNorm (q₀ + x₂) - evalSDFOnRect (Real.pi / 2) linfNorm q₀ -
+          (bm10_JQ.map (Rat.cast : ℚ → ℝ)).mulVec x₂)‖ ≤ (11 / 100 : ℝ) * ‖x₁ - x₂‖ := by
+    intro x₁ x₂ hx₁ hx₂
+    rw [hrem_u x₁ hx₁, hrem_u x₂ hx₂, norm_vec_le_iff (by positivity)]
+    have hx1_2 : |x₁ 2| ≤ 1 / 20 := (norm_vec_le_iff (by norm_num)).1 hx₁ 2
+    have hx1_3 : |x₁ 3| ≤ 1 / 20 := (norm_vec_le_iff (by norm_num)).1 hx₁ 3
+    have hx2_2 : |x₂ 2| ≤ 1 / 20 := (norm_vec_le_iff (by norm_num)).1 hx₂ 2
+    have hx2_3 : |x₂ 3| ≤ 1 / 20 := (norm_vec_le_iff (by norm_num)).1 hx₂ 3
+    have hd2 : |x₁ 2 - x₂ 2| ≤ ‖x₁ - x₂‖ := by
+      simpa [Real.norm_eq_abs, Pi.sub_apply] using norm_le_pi_norm (x₁ - x₂) 2
+    have hd3 : |x₁ 3 - x₂ 3| ≤ ‖x₁ - x₂‖ := by
+      simpa [Real.norm_eq_abs, Pi.sub_apply] using norm_le_pi_norm (x₁ - x₂) 3
+    have hE0 : |(1 / 2 + x₁ 2) * (Real.cos (x₁ 3) - 1) -
+        (1 / 2 + x₂ 2) * (Real.cos (x₂ 3) - 1)| ≤ (11 / 100 : ℝ) * ‖x₁ - x₂‖ := by
+      have hsplit : (1 / 2 + x₁ 2) * (Real.cos (x₁ 3) - 1) -
+          (1 / 2 + x₂ 2) * (Real.cos (x₂ 3) - 1) =
+          (x₁ 2 - x₂ 2) * (Real.cos (x₁ 3) - 1) +
+          (1 / 2 + x₂ 2) * (Real.cos (x₁ 3) - Real.cos (x₂ 3)) := by ring
+      rw [hsplit]
+      have h1 : |Real.cos (x₁ 3) - 1| ≤ 1 / 800 := by
+        have hsq : x₁ 3 ^ 2 / 2 ≤ 1 / 800 := by
+          have : |x₁ 3| ^ 2 ≤ (1 / 20 : ℝ) ^ 2 := pow_le_pow_left₀ (abs_nonneg _) hx1_3 2
+          rw [sq_abs] at this; linarith
+        exact (abs_cos_sub_one_le (x₁ 3)).trans hsq
+      have h2 : |1 / 2 + x₂ 2| ≤ 11 / 20 := by
+        have := abs_le.1 hx2_2; exact abs_le.2 ⟨by linarith, by linarith⟩
+      have h3 := abs_cos_sub_cos_le_of_bound hx1_3 hx2_3
+      have htri := abs_add_le ((x₁ 2 - x₂ 2) * (Real.cos (x₁ 3) - 1))
+        ((1 / 2 + x₂ 2) * (Real.cos (x₁ 3) - Real.cos (x₂ 3)))
+      rw [abs_mul, abs_mul] at htri
+      have hm1 : |x₁ 2 - x₂ 2| * |Real.cos (x₁ 3) - 1| ≤ ‖x₁ - x₂‖ * (1 / 800) :=
+        mul_le_mul hd2 h1 (abs_nonneg _) (norm_nonneg _)
+      have hm2 : |1 / 2 + x₂ 2| * |Real.cos (x₁ 3) - Real.cos (x₂ 3)| ≤
+          (11 / 20) * ((1 / 20) * ‖x₁ - x₂‖) :=
+        mul_le_mul h2 (h3.trans (mul_le_mul_of_nonneg_left hd3 (by norm_num)))
+          (abs_nonneg _) (by norm_num)
+      linarith [norm_nonneg (x₁ - x₂)]
+    have hE1 : |(x₁ 2 * Real.sin (x₁ 3) + (1 / 2) * (Real.sin (x₁ 3) - x₁ 3)) -
+        (x₂ 2 * Real.sin (x₂ 3) + (1 / 2) * (Real.sin (x₂ 3) - x₂ 3))| ≤
+        (11 / 100 : ℝ) * ‖x₁ - x₂‖ := by
+      have hsplit : (x₁ 2 * Real.sin (x₁ 3) + (1 / 2) * (Real.sin (x₁ 3) - x₁ 3)) -
+          (x₂ 2 * Real.sin (x₂ 3) + (1 / 2) * (Real.sin (x₂ 3) - x₂ 3)) =
+          ((x₁ 2 - x₂ 2) * Real.sin (x₁ 3) + x₂ 2 * (Real.sin (x₁ 3) - Real.sin (x₂ 3))) +
+          (1 / 2) * ((Real.sin (x₁ 3) - x₁ 3) - (Real.sin (x₂ 3) - x₂ 3)) := by ring
+      rw [hsplit]
+      have ht1 := abs_add_le
+        ((x₁ 2 - x₂ 2) * Real.sin (x₁ 3) + x₂ 2 * (Real.sin (x₁ 3) - Real.sin (x₂ 3)))
+        ((1 / 2) * ((Real.sin (x₁ 3) - x₁ 3) - (Real.sin (x₂ 3) - x₂ 3)))
+      have ht2 := abs_add_le ((x₁ 2 - x₂ 2) * Real.sin (x₁ 3))
+        (x₂ 2 * (Real.sin (x₁ 3) - Real.sin (x₂ 3)))
+      rw [abs_mul, abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 1 / 2)] at ht1
+      rw [abs_mul, abs_mul] at ht2
+      have hm1 : |x₁ 2 - x₂ 2| * |Real.sin (x₁ 3)| ≤ ‖x₁ - x₂‖ * (1 / 20) :=
+        mul_le_mul hd2 (Real.abs_sin_le_abs.trans hx1_3) (abs_nonneg _) (norm_nonneg _)
+      have hm2 : |x₂ 2| * |Real.sin (x₁ 3) - Real.sin (x₂ 3)| ≤ (1 / 20) * ‖x₁ - x₂‖ :=
+        mul_le_mul hx2_2 ((abs_sin_sub_sin_le_abs (x₁ 3) (x₂ 3)).trans hd3)
+          (abs_nonneg _) (by norm_num)
+      have hm3 : |(Real.sin (x₁ 3) - x₁ 3) - (Real.sin (x₂ 3) - x₂ 3)| ≤ (1 / 800) * ‖x₁ - x₂‖ :=
+        (abs_sin_sub_id_lip hx1_3 hx2_3).trans (mul_le_mul_of_nonneg_left hd3 (by norm_num))
+      linarith [norm_nonneg (x₁ - x₂)]
+    intro k
+    fin_cases k
+    · simpa using hE0
+    · simpa using hE1
+    · change |-(x₁ 2 * Real.sin (x₁ 3) + (1 / 2) * (Real.sin (x₁ 3) - x₁ 3)) -
+          -(x₂ 2 * Real.sin (x₂ 3) + (1 / 2) * (Real.sin (x₂ 3) - x₂ 3))| ≤
+          (11 / 100 : ℝ) * ‖x₁ - x₂‖
+      have hneg : |-(x₁ 2 * Real.sin (x₁ 3) + (1 / 2) * (Real.sin (x₁ 3) - x₁ 3)) -
+          -(x₂ 2 * Real.sin (x₂ 3) + (1 / 2) * (Real.sin (x₂ 3) - x₂ 3))| =
+          |(x₁ 2 * Real.sin (x₁ 3) + (1 / 2) * (Real.sin (x₁ 3) - x₁ 3)) -
+          (x₂ 2 * Real.sin (x₂ 3) + (1 / 2) * (Real.sin (x₂ 3) - x₂ 3))| := by
+        rw [← abs_neg]; congr 1; ring
+      rw [hneg]; exact hE1
+    · simpa using hE0
+  have hLip_tot : ∀ x₁ x₂ : Vec 4, ‖x₁‖ ≤ (1 / 20 : ℝ) → ‖x₂‖ ≤ (1 / 20 : ℝ) →
+      ‖(evalSDFOnRect (Real.pi / 2) (fun p => linfNorm p + δu p) (q₀ + x₁) -
+          evalSDFOnRect (Real.pi / 2) (fun p => linfNorm p + δu p) q₀ -
+          (bm10_JQ.map (Rat.cast : ℚ → ℝ)).mulVec x₁) -
+       (evalSDFOnRect (Real.pi / 2) (fun p => linfNorm p + δu p) (q₀ + x₂) -
+          evalSDFOnRect (Real.pi / 2) (fun p => linfNorm p + δu p) q₀ -
+          (bm10_JQ.map (Rat.cast : ℚ → ℝ)).mulVec x₂)‖ ≤ (12 / 100 : ℝ) * ‖x₁ - x₂‖ := by
+    intro x₁ x₂ hx₁ hx₂
+    have hsplit :
+        (evalSDFOnRect (Real.pi / 2) (fun p => linfNorm p + δu p) (q₀ + x₁) -
+          evalSDFOnRect (Real.pi / 2) (fun p => linfNorm p + δu p) q₀ -
+          (bm10_JQ.map (Rat.cast : ℚ → ℝ)).mulVec x₁) -
+        (evalSDFOnRect (Real.pi / 2) (fun p => linfNorm p + δu p) (q₀ + x₂) -
+          evalSDFOnRect (Real.pi / 2) (fun p => linfNorm p + δu p) q₀ -
+          (bm10_JQ.map (Rat.cast : ℚ → ℝ)).mulVec x₂) =
+        ((evalSDFOnRect (Real.pi / 2) linfNorm (q₀ + x₁) - evalSDFOnRect (Real.pi / 2) linfNorm q₀ -
+            (bm10_JQ.map (Rat.cast : ℚ → ℝ)).mulVec x₁) -
+         (evalSDFOnRect (Real.pi / 2) linfNorm (q₀ + x₂) - evalSDFOnRect (Real.pi / 2) linfNorm q₀ -
+            (bm10_JQ.map (Rat.cast : ℚ → ℝ)).mulVec x₂)) +
+        (evalSDFOnRect (Real.pi / 2) δu (q₀ + x₁) - evalSDFOnRect (Real.pi / 2) δu (q₀ + x₂)) := by
+      ext k; simp only [Pi.sub_apply, Pi.add_apply, evalSDFOnRect]; ring
+    rw [hsplit]
+    calc ‖_ + _‖ ≤ ‖_‖ + ‖_‖ := norm_add_le _ _
+      _ ≤ (11 / 100 : ℝ) * ‖x₁ - x₂‖ + (1 / 100 : ℝ) * ‖x₁ - x₂‖ :=
+          add_le_add (hLip_u x₁ x₂ hx₁ hx₂) (hδLip x₁ x₂ hx₁ hx₂)
+      _ = (12 / 100 : ℝ) * ‖x₁ - x₂‖ := by ring
+  exact benchmark10_sdf_exact_hit (fun p => linfNorm p + δu p) y
+    (r₀ := 1 / 20) (lam := 12 / 100) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+    hLip_tot hy
+
+/-! #### Benchmark 10c: Concrete 4-Facet Pythagorean `linfNorm` Constant-Level `R_tip = 1/2` Hit -/
+
+/-- Exact rational Jacobian `sdfGradJac α a₀ (5/8) ![(1, 0), (0, -1), (-1, 0), (0, 1)]` at
+`α = arcsin(7/25)` (`cos α = 24/25, sin α = 7/25`) and `a₀ = -arcsin(3/5)`
+(`cos a₀ = 4/5, sin a₀ = -3/5`), with `det = 12/5 > 0`. -/
+def bm10c_JQ : Matrix (Fin 4) (Fin 4) ℚ :=
+  !![  1,  0, 4 / 5,  3 / 8;
+       0, -1, 4 / 5, -3 / 8;
+      -1,  0, 4 / 5,  3 / 8;
+       0,  1, 4 / 5, -3 / 8 ]
+
+/-- Exact rational inverse of `bm10c_JQ`, with exact operator norm `‖bm10c_BQ‖_∞ = 8/3`. -/
+def bm10c_BQ : Matrix (Fin 4) (Fin 4) ℚ :=
+  !![  1 / 2,      0, -1 / 2,      0;
+           0, -1 / 2,      0,  1 / 2;
+      5 / 16, 5 / 16, 5 / 16, 5 / 16;
+       2 / 3, -2 / 3,  2 / 3, -2 / 3 ]
+
+private lemma bm10c_trig_lip (x₁ x₂ : Vec 4) (hx₁ : ‖x₁‖ ≤ (1 / 50 : ℝ)) (hx₂ : ‖x₂‖ ≤ (1 / 50 : ℝ)) :
+    let r : Vec 4 → Vec 4 := fun x =>
+      ![ (4 / 5) * (5 / 8 + x 2) * (Real.cos (x 3) - 1) + (3 / 5) * x 2 * Real.sin (x 3) +
+            (3 / 8) * (Real.sin (x 3) - x 3),
+         (4 / 5) * (5 / 8 + x 2) * (Real.cos (x 3) - 1) - (3 / 5) * x 2 * Real.sin (x 3) -
+            (3 / 8) * (Real.sin (x 3) - x 3),
+         (4 / 5) * (5 / 8 + x 2) * (Real.cos (x 3) - 1) + (3 / 5) * x 2 * Real.sin (x 3) +
+            (3 / 8) * (Real.sin (x 3) - x 3),
+         (4 / 5) * (5 / 8 + x 2) * (Real.cos (x 3) - 1) - (3 / 5) * x 2 * Real.sin (x 3) -
+            (3 / 8) * (Real.sin (x 3) - x 3) ]
+    ‖r x₁ - r x₂‖ ≤ (1 / 10 : ℝ) * ‖x₁ - x₂‖ := by
+  intro r
+  rw [norm_vec_le_iff (by positivity)]
+  have hx1_2 : |x₁ 2| ≤ 1 / 50 := (norm_vec_le_iff (by norm_num)).1 hx₁ 2
+  have hx2_2 : |x₂ 2| ≤ 1 / 50 := (norm_vec_le_iff (by norm_num)).1 hx₂ 2
+  have hx1_3 : |x₁ 3| ≤ 1 / 50 := (norm_vec_le_iff (by norm_num)).1 hx₁ 3
+  have hx2_3 : |x₂ 3| ≤ 1 / 50 := (norm_vec_le_iff (by norm_num)).1 hx₂ 3
+  have hd2 : |x₁ 2 - x₂ 2| ≤ ‖x₁ - x₂‖ := by
+    simpa [Real.norm_eq_abs, Pi.sub_apply] using norm_le_pi_norm (x₁ - x₂) 2
+  have hd3 : |x₁ 3 - x₂ 3| ≤ ‖x₁ - x₂‖ := by
+    simpa [Real.norm_eq_abs, Pi.sub_apply] using norm_le_pi_norm (x₁ - x₂) 3
+  have hA : |((5 / 8 + x₁ 2) * (Real.cos (x₁ 3) - 1)) -
+      ((5 / 8 + x₂ 2) * (Real.cos (x₂ 3) - 1))| ≤ (1 / 50 : ℝ) * ‖x₁ - x₂‖ := by
+    have hsplit : ((5 / 8 + x₁ 2) * (Real.cos (x₁ 3) - 1)) -
+        ((5 / 8 + x₂ 2) * (Real.cos (x₂ 3) - 1)) =
+        (x₁ 2 - x₂ 2) * (Real.cos (x₁ 3) - 1) +
+        (5 / 8 + x₂ 2) * (Real.cos (x₁ 3) - Real.cos (x₂ 3)) := by ring
+    rw [hsplit]
+    have htri := abs_add_le ((x₁ 2 - x₂ 2) * (Real.cos (x₁ 3) - 1))
+      ((5 / 8 + x₂ 2) * (Real.cos (x₁ 3) - Real.cos (x₂ 3)))
+    rw [abs_mul, abs_mul] at htri
+    have hc1 : |Real.cos (x₁ 3) - 1| ≤ 1 / 5000 := by
+      have hsq : x₁ 3 ^ 2 / 2 ≤ 1 / 5000 := by
+        have : |x₁ 3| ^ 2 ≤ (1 / 50 : ℝ) ^ 2 := pow_le_pow_left₀ (abs_nonneg _) hx1_3 2
+        rw [sq_abs] at this; linarith
+      exact (abs_cos_sub_one_le _).trans hsq
+    have hr2 : |5 / 8 + x₂ 2| ≤ 13 / 20 := by
+      have := abs_le.1 hx2_2; rw [abs_le]; constructor <;> linarith
+    have hc2 : |Real.cos (x₁ 3) - Real.cos (x₂ 3)| ≤ (1 / 50) * ‖x₁ - x₂‖ :=
+      (abs_cos_sub_cos_le_of_bound hx1_3 hx2_3).trans (mul_le_mul_of_nonneg_left hd3 (by norm_num))
+    have hm1 : |x₁ 2 - x₂ 2| * |Real.cos (x₁ 3) - 1| ≤ ‖x₁ - x₂‖ * (1 / 5000) :=
+      mul_le_mul hd2 hc1 (abs_nonneg _) (norm_nonneg _)
+    have hm2 : |5 / 8 + x₂ 2| * |Real.cos (x₁ 3) - Real.cos (x₂ 3)| ≤
+        (13 / 20) * ((1 / 50) * ‖x₁ - x₂‖) :=
+      mul_le_mul hr2 hc2 (abs_nonneg _) (by norm_num)
+    linarith [norm_nonneg (x₁ - x₂)]
+  have hB : |(x₁ 2 * Real.sin (x₁ 3)) - (x₂ 2 * Real.sin (x₂ 3))| ≤ (1 / 25 : ℝ) * ‖x₁ - x₂‖ := by
+    have hsplit : x₁ 2 * Real.sin (x₁ 3) - x₂ 2 * Real.sin (x₂ 3) =
+        (x₁ 2 - x₂ 2) * Real.sin (x₁ 3) + x₂ 2 * (Real.sin (x₁ 3) - Real.sin (x₂ 3)) := by ring
+    rw [hsplit]
+    have htri := abs_add_le ((x₁ 2 - x₂ 2) * Real.sin (x₁ 3))
+      (x₂ 2 * (Real.sin (x₁ 3) - Real.sin (x₂ 3)))
+    rw [abs_mul, abs_mul] at htri
+    have hm1 : |x₁ 2 - x₂ 2| * |Real.sin (x₁ 3)| ≤ ‖x₁ - x₂‖ * (1 / 50) :=
+      mul_le_mul hd2 (Real.abs_sin_le_abs.trans hx1_3) (abs_nonneg _) (norm_nonneg _)
+    have hm2 : |x₂ 2| * |Real.sin (x₁ 3) - Real.sin (x₂ 3)| ≤ (1 / 50) * ‖x₁ - x₂‖ :=
+      mul_le_mul hx2_2 ((abs_sin_sub_sin_le_abs (x₁ 3) (x₂ 3)).trans hd3)
+        (abs_nonneg _) (by norm_num)
+    linarith [norm_nonneg (x₁ - x₂)]
+  have hC : |(Real.sin (x₁ 3) - x₁ 3) - (Real.sin (x₂ 3) - x₂ 3)| ≤ (1 / 800 : ℝ) * ‖x₁ - x₂‖ :=
+    (abs_sin_sub_id_lip (hx1_3.trans (by norm_num)) (hx2_3.trans (by norm_num))).trans
+      (mul_le_mul_of_nonneg_left hd3 (by norm_num))
+  have hcomb_pos :
+      |((4 / 5) * (5 / 8 + x₁ 2) * (Real.cos (x₁ 3) - 1) + (3 / 5) * x₁ 2 * Real.sin (x₁ 3) +
+          (3 / 8) * (Real.sin (x₁ 3) - x₁ 3)) -
+       ((4 / 5) * (5 / 8 + x₂ 2) * (Real.cos (x₂ 3) - 1) + (3 / 5) * x₂ 2 * Real.sin (x₂ 3) +
+          (3 / 8) * (Real.sin (x₂ 3) - x₂ 3))| ≤ (1 / 10 : ℝ) * ‖x₁ - x₂‖ := by
+    have hsplit :
+        ((4 / 5) * (5 / 8 + x₁ 2) * (Real.cos (x₁ 3) - 1) + (3 / 5) * x₁ 2 * Real.sin (x₁ 3) +
+            (3 / 8) * (Real.sin (x₁ 3) - x₁ 3)) -
+        ((4 / 5) * (5 / 8 + x₂ 2) * (Real.cos (x₂ 3) - 1) + (3 / 5) * x₂ 2 * Real.sin (x₂ 3) +
+            (3 / 8) * (Real.sin (x₂ 3) - x₂ 3)) =
+        (4 / 5) * (((5 / 8 + x₁ 2) * (Real.cos (x₁ 3) - 1)) - ((5 / 8 + x₂ 2) * (Real.cos (x₂ 3) - 1))) +
+        ((3 / 5) * (x₁ 2 * Real.sin (x₁ 3) - x₂ 2 * Real.sin (x₂ 3)) +
+         (3 / 8) * ((Real.sin (x₁ 3) - x₁ 3) - (Real.sin (x₂ 3) - x₂ 3))) := by ring
+    rw [hsplit]
+    have ht1 := abs_add_le
+      ((4 / 5) * (((5 / 8 + x₁ 2) * (Real.cos (x₁ 3) - 1)) - ((5 / 8 + x₂ 2) * (Real.cos (x₂ 3) - 1))))
+      ((3 / 5) * (x₁ 2 * Real.sin (x₁ 3) - x₂ 2 * Real.sin (x₂ 3)) +
+       (3 / 8) * ((Real.sin (x₁ 3) - x₁ 3) - (Real.sin (x₂ 3) - x₂ 3)))
+    have ht2 := abs_add_le
+      ((3 / 5) * (x₁ 2 * Real.sin (x₁ 3) - x₂ 2 * Real.sin (x₂ 3)))
+      ((3 / 8) * ((Real.sin (x₁ 3) - x₁ 3) - (Real.sin (x₂ 3) - x₂ 3)))
+    rw [abs_mul, abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 4 / 5)] at ht1
+    rw [abs_mul, abs_mul, abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 3 / 5),
+        abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 3 / 8)] at ht2
+    linarith [norm_nonneg (x₁ - x₂)]
+  have hcomb_neg :
+      |((4 / 5) * (5 / 8 + x₁ 2) * (Real.cos (x₁ 3) - 1) - (3 / 5) * x₁ 2 * Real.sin (x₁ 3) -
+          (3 / 8) * (Real.sin (x₁ 3) - x₁ 3)) -
+       ((4 / 5) * (5 / 8 + x₂ 2) * (Real.cos (x₂ 3) - 1) - (3 / 5) * x₂ 2 * Real.sin (x₂ 3) -
+          (3 / 8) * (Real.sin (x₂ 3) - x₂ 3))| ≤ (1 / 10 : ℝ) * ‖x₁ - x₂‖ := by
+    have hsplit :
+        ((4 / 5) * (5 / 8 + x₁ 2) * (Real.cos (x₁ 3) - 1) - (3 / 5) * x₁ 2 * Real.sin (x₁ 3) -
+            (3 / 8) * (Real.sin (x₁ 3) - x₁ 3)) -
+        ((4 / 5) * (5 / 8 + x₂ 2) * (Real.cos (x₂ 3) - 1) - (3 / 5) * x₂ 2 * Real.sin (x₂ 3) -
+            (3 / 8) * (Real.sin (x₂ 3) - x₂ 3)) =
+        (4 / 5) * (((5 / 8 + x₁ 2) * (Real.cos (x₁ 3) - 1)) - ((5 / 8 + x₂ 2) * (Real.cos (x₂ 3) - 1))) +
+        ((-(3 / 5)) * (x₁ 2 * Real.sin (x₁ 3) - x₂ 2 * Real.sin (x₂ 3)) +
+         (-(3 / 8)) * ((Real.sin (x₁ 3) - x₁ 3) - (Real.sin (x₂ 3) - x₂ 3))) := by ring
+    rw [hsplit]
+    have ht1 := abs_add_le
+      ((4 / 5) * (((5 / 8 + x₁ 2) * (Real.cos (x₁ 3) - 1)) - ((5 / 8 + x₂ 2) * (Real.cos (x₂ 3) - 1))))
+      ((-(3 / 5)) * (x₁ 2 * Real.sin (x₁ 3) - x₂ 2 * Real.sin (x₂ 3)) +
+       (-(3 / 8)) * ((Real.sin (x₁ 3) - x₁ 3) - (Real.sin (x₂ 3) - x₂ 3)))
+    have ht2 := abs_add_le
+      ((-(3 / 5)) * (x₁ 2 * Real.sin (x₁ 3) - x₂ 2 * Real.sin (x₂ 3)))
+      ((-(3 / 8)) * ((Real.sin (x₁ 3) - x₁ 3) - (Real.sin (x₂ 3) - x₂ 3)))
+    rw [abs_mul, abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 4 / 5)] at ht1
+    rw [abs_mul, abs_mul, abs_neg, abs_neg, abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 3 / 5),
+        abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 3 / 8)] at ht2
+    linarith [norm_nonneg (x₁ - x₂)]
+  intro k
+  fin_cases k
+  · simpa [r] using hcomb_pos
+  · simpa [r] using hcomb_neg
+  · simpa [r] using hcomb_pos
+  · simpa [r] using hcomb_neg
+
+/-- **Benchmark 10c (Concrete Constant-Level `ũ(Q*_k) = R_tip = 1/2` Hit on `linfNorm + δu`)**:
+Places one vertex on each of the four open facets `{East, South, West, North}` of `linfNorm`
+at `c = (0, 0)`, `R₀ = 5/8`, `a₀ = -arcsin(3/5)`, `α = arcsin(7/25) ∈ (0, π)` (`cos α = 24/25`),
+where `evalSDFOnRect α linfNorm q₀ = ![1/2, 1/2, 1/2, 1/2]` identically and `det DΨ_α = 12/5 > 0`.
+Directly instantiates `sdf_inverted_picket_perturbed` for **ANY** (possibly nowhere-differentiable)
+perturbation `δu` with `‖Ψ_α(δu)(q₀)‖_∞ ≤ 3/800` and remainder Lipschitz `1/20` on
+`‖q - q₀‖_∞ ≤ 1/50`, solving `∀ k, (linfNorm + δu)(Q*_k) = 1/2` uniquely with four pairwise
+distinct rectangular jaw centers! -/
+theorem benchmark10c_linf_constant_offset_Rtip
+    (δu : Pt2 → ℝ)
+    (hδ0 : ‖evalSDFOnRect (Real.arcsin (7 / 25)) δu ![0, 0, 5 / 8, -Real.arcsin (3 / 5)]‖ ≤
+      (3 / 800 : ℝ))
+    (hδLip : ∀ x₁ x₂ : Vec 4, ‖x₁‖ ≤ (1 / 50 : ℝ) → ‖x₂‖ ≤ (1 / 50 : ℝ) →
+      ‖evalSDFOnRect (Real.arcsin (7 / 25)) δu (![0, 0, 5 / 8, -Real.arcsin (3 / 5)] + x₁) -
+       evalSDFOnRect (Real.arcsin (7 / 25)) δu (![0, 0, 5 / 8, -Real.arcsin (3 / 5)] + x₂)‖ ≤
+        (1 / 20 : ℝ) * ‖x₁ - x₂‖) :
+    let α := Real.arcsin (7 / 25)
+    let q₀ : Vec 4 := ![0, 0, 5 / 8, -Real.arcsin (3 / 5)]
+    ∃ q : Vec 4,
+      ‖q - q₀‖ ≤ (1 / 50 : ℝ) ∧
+      0 < q 2 ∧
+      rectChuckOp α (rectQuadPos α (q 0) (q 1) (q 2) (q 3)) = 0 ∧
+      Function.Injective (rectQuadPos α (q 0) (q 1) (q 2) (q 3)) ∧
+      (∀ k : Fin 4, (linfNorm (rectQuadPos α (q 0) (q 1) (q 2) (q 3) k) +
+        δu (rectQuadPos α (q 0) (q 1) (q 2) (q 3) k)) = (1 / 2 : ℝ)) ∧
+      (∀ q' : Vec 4, ‖q' - q₀‖ ≤ (1 / 50 : ℝ) →
+        (∀ k : Fin 4, (linfNorm (rectQuadPos α (q' 0) (q' 1) (q' 2) (q' 3) k) +
+          δu (rectQuadPos α (q' 0) (q' 1) (q' 2) (q' 3) k)) = (1 / 2 : ℝ)) →
+        q' = q) := by
+  intro α q₀
+  have hα_pos : 0 < α := Real.arcsin_pos.2 (by norm_num)
+  have hα_lt_pi : α < Real.pi :=
+    lt_of_le_of_lt (Real.arcsin_le_pi_div_two _) (by linarith [Real.pi_pos])
+  have hsin_α : Real.sin α = 7 / 25 := Real.sin_arcsin (by norm_num) (by norm_num)
+  have hcos_α : Real.cos α = 24 / 25 := by
+    rw [Real.cos_arcsin]
+    have : (1 : ℝ) - (7 / 25) ^ 2 = (24 / 25) ^ 2 := by norm_num
+    rw [this, Real.sqrt_sq (by norm_num)]
+  set a₀ : ℝ := -Real.arcsin (3 / 5)
+  have hsin_a0 : Real.sin a₀ = -(3 / 5) := by
+    simp only [a₀, Real.sin_neg, Real.sin_arcsin (by norm_num : -(1 : ℝ) ≤ 3 / 5)
+      (by norm_num : (3 / 5 : ℝ) ≤ 1)]
+  have hcos_a0 : Real.cos a₀ = 4 / 5 := by
+    simp only [a₀, Real.cos_neg, Real.cos_arcsin]
+    have : (1 : ℝ) - (3 / 5) ^ 2 = (4 / 5) ^ 2 := by norm_num
+    rw [this, Real.sqrt_sq (by norm_num)]
+  have hcos_a1 : Real.cos (a₀ - α) = 3 / 5 := by
+    rw [Real.cos_sub, hcos_a0, hcos_α, hsin_a0, hsin_α]; norm_num
+  have hsin_a1 : Real.sin (a₀ - α) = -(4 / 5) := by
+    rw [Real.sin_sub, hsin_a0, hcos_α, hcos_a0, hsin_α]; norm_num
+  have hcos_shift0 : ∀ t : ℝ, Real.cos (a₀ + t) = (4 / 5) * Real.cos t + (3 / 5) * Real.sin t := by
+    intro t; rw [Real.cos_add, hcos_a0, hsin_a0]; ring
+  have hsin_shift0 : ∀ t : ℝ, Real.sin (a₀ + t) = -(3 / 5) * Real.cos t + (4 / 5) * Real.sin t := by
+    intro t; rw [Real.sin_add, hsin_a0, hcos_a0]
+  have hcos_shift1 : ∀ t : ℝ, Real.cos (a₀ + t - α) = (3 / 5) * Real.cos t + (4 / 5) * Real.sin t := by
+    intro t
+    rw [show a₀ + t - α = (a₀ - α) + t by ring, Real.cos_add, hcos_a1, hsin_a1]; ring
+  have hsin_shift1 : ∀ t : ℝ, Real.sin (a₀ + t - α) = -(4 / 5) * Real.cos t + (3 / 5) * Real.sin t := by
+    intro t
+    rw [show a₀ + t - α = (a₀ - α) + t by ring, Real.sin_add, hsin_a1, hcos_a1]
+  -- Nominal evaluation hits `1/2` identically on all 4 vertices
+  have heval0 : evalSDFOnRect α linfNorm q₀ = fun _ : Fin 4 => (1 / 2 : ℝ) := by
+    ext k; fin_cases k
+    · change max |0 + (5 / 8 : ℝ) * Real.cos a₀| |0 + (5 / 8 : ℝ) * Real.sin a₀| = 1 / 2
+      rw [hcos_a0, hsin_a0]; norm_num
+    · change max |0 + (5 / 8 : ℝ) * Real.cos (a₀ - α)| |0 + (5 / 8 : ℝ) * Real.sin (a₀ - α)| = 1 / 2
+      rw [hcos_a1, hsin_a1]; norm_num
+    · change max |0 - (5 / 8 : ℝ) * Real.cos a₀| |0 - (5 / 8 : ℝ) * Real.sin a₀| = 1 / 2
+      rw [hcos_a0, hsin_a0]; norm_num
+    · change max |0 - (5 / 8 : ℝ) * Real.cos (a₀ - α)| |0 - (5 / 8 : ℝ) * Real.sin (a₀ - α)| = 1 / 2
+      rw [hcos_a1, hsin_a1]; norm_num
+  -- Exact rational Jacobian CLE with `‖L.symm‖ ≤ 8/3`
+  let JR : Matrix (Fin 4) (Fin 4) ℝ := bm10c_JQ.map Rat.cast
+  let BR : Matrix (Fin 4) (Fin 4) ℝ := bm10c_BQ.map Rat.cast
+  have hJB : JR * BR = 1 := by
+    have hq : bm10c_JQ * bm10c_BQ = 1 := by decide +kernel
+    ext i j
+    have hij := congrArg (fun q : ℚ => (q : ℝ)) (congrFun (congrFun hq i) j)
+    simpa [JR, BR, Matrix.mul_apply, Matrix.one_apply, apply_ite] using hij
+  have hBJ : BR * JR = 1 := by
+    have hq : bm10c_BQ * bm10c_JQ = 1 := by decide +kernel
+    ext i j
+    have hij := congrArg (fun q : ℚ => (q : ℝ)) (congrFun (congrFun hq i) j)
+    simpa [JR, BR, Matrix.mul_apply, Matrix.one_apply, apply_ite] using hij
+  let L : Vec 4 ≃L[ℝ] Vec 4 := matToCLE JR BR hJB hBJ
+  have hL_norm : ‖(L.symm : Vec 4 →L[ℝ] Vec 4)‖ ≤ (8 / 3 : ℝ) := by
+    rw [matToCLE_symm_toCLM]
+    refine opNorm_matToCLM_le BR (by norm_num) (fun r => ?_)
+    have hq : ∀ i : Fin 4, ∑ k : Fin 4, |bm10c_BQ i k| ≤ 8 / 3 := by decide +kernel
+    have hR := (Rat.cast_le (K := ℝ)).2 (hq r)
+    simpa [BR, Rat.cast_sum, Rat.cast_abs] using hR
+  -- Closed-form remainder of `evalSDFOnRect α linfNorm` on `‖x‖ ≤ 1/50` (all 4 vertices stay strictly in open facets)
+  have hrem_u : ∀ x : Vec 4, ‖x‖ ≤ (1 / 50 : ℝ) →
+      evalSDFOnRect α linfNorm (q₀ + x) - evalSDFOnRect α linfNorm q₀ - L x =
+      ![ (4 / 5) * (5 / 8 + x 2) * (Real.cos (x 3) - 1) + (3 / 5) * x 2 * Real.sin (x 3) +
+            (3 / 8) * (Real.sin (x 3) - x 3),
+         (4 / 5) * (5 / 8 + x 2) * (Real.cos (x 3) - 1) - (3 / 5) * x 2 * Real.sin (x 3) -
+            (3 / 8) * (Real.sin (x 3) - x 3),
+         (4 / 5) * (5 / 8 + x 2) * (Real.cos (x 3) - 1) + (3 / 5) * x 2 * Real.sin (x 3) +
+            (3 / 8) * (Real.sin (x 3) - x 3),
+         (4 / 5) * (5 / 8 + x 2) * (Real.cos (x 3) - 1) - (3 / 5) * x 2 * Real.sin (x 3) -
+            (3 / 8) * (Real.sin (x 3) - x 3) ] := by
+    intro x hx
+    have hx_i : ∀ i : Fin 4, |x i| ≤ 1 / 50 := (norm_vec_le_iff (by norm_num)).1 hx
+    have hx0 := abs_le.1 (hx_i 0)
+    have hx1 := abs_le.1 (hx_i 1)
+    have hx2 := abs_le.1 (hx_i 2)
+    have hx3 := abs_le.1 (hx_i 3)
+    have hcos_ge : (4999 / 5000 : ℝ) ≤ Real.cos (x 3) := by
+      have hc1 := abs_cos_sub_one_le (x 3)
+      have hsq : x 3 ^ 2 / 2 ≤ 1 / 5000 := by
+        have : |x 3| ^ 2 ≤ (1 / 50 : ℝ) ^ 2 := pow_le_pow_left₀ (abs_nonneg _) (hx_i 3) 2
+        rw [sq_abs] at this; linarith
+      linarith [(abs_le.1 (hc1.trans hsq)).1]
+    have hcos_le : Real.cos (x 3) ≤ 1 := Real.cos_le_one _
+    have hsin_abs : |Real.sin (x 3)| ≤ 1 / 50 := Real.abs_sin_le_abs.trans (hx_i 3)
+    have hsin_b := abs_le.1 hsin_abs
+    rw [heval0]
+    ext k
+    fin_cases k
+    · -- East facet: `x_coord > |y_coord|`
+      have hpx : (0 : ℝ) < (0 + x 0) + (5 / 8 + x 2) * Real.cos (a₀ + x 3) := by
+        rw [hcos_shift0]; nlinarith
+      have hdom : |(0 + x 1) + (5 / 8 + x 2) * Real.sin (a₀ + x 3)| ≤
+          (0 + x 0) + (5 / 8 + x 2) * Real.cos (a₀ + x 3) := by
+        rw [abs_le, hcos_shift0, hsin_shift0]; constructor <;> nlinarith
+      change max |(0 + x 0) + (5 / 8 + x 2) * Real.cos (a₀ + x 3)|
+            |(0 + x 1) + (5 / 8 + x 2) * Real.sin (a₀ + x 3)| - 1 / 2 - (JR.mulVec x) 0 = _
+      rw [abs_of_pos hpx, max_eq_left hdom, hcos_shift0]
+      simp [JR, bm10c_JQ, Matrix.mulVec, dotProduct, Fin.sum_univ_four]; ring
+    · -- South facet: `-y_coord > |x_coord|`
+      have hpy : (0 + x 1) + (5 / 8 + x 2) * Real.sin (a₀ + x 3 - α) < 0 := by
+        rw [hsin_shift1]; nlinarith
+      have hdom : |(0 + x 0) + (5 / 8 + x 2) * Real.cos (a₀ + x 3 - α)| ≤
+          -((0 + x 1) + (5 / 8 + x 2) * Real.sin (a₀ + x 3 - α)) := by
+        rw [abs_le, hcos_shift1, hsin_shift1]; constructor <;> nlinarith
+      change max |(0 + x 0) + (5 / 8 + x 2) * Real.cos (a₀ + x 3 - α)|
+            |(0 + x 1) + (5 / 8 + x 2) * Real.sin (a₀ + x 3 - α)| - 1 / 2 - (JR.mulVec x) 1 = _
+      rw [abs_of_neg hpy, max_eq_right hdom, hsin_shift1]
+      simp [JR, bm10c_JQ, Matrix.mulVec, dotProduct, Fin.sum_univ_four]; ring
+    · -- West facet: `-x_coord > |y_coord|`
+      have hpx : (0 + x 0) - (5 / 8 + x 2) * Real.cos (a₀ + x 3) < 0 := by
+        rw [hcos_shift0]; nlinarith
+      have hdom : |(0 + x 1) - (5 / 8 + x 2) * Real.sin (a₀ + x 3)| ≤
+          -((0 + x 0) - (5 / 8 + x 2) * Real.cos (a₀ + x 3)) := by
+        rw [abs_le, hcos_shift0, hsin_shift0]; constructor <;> nlinarith
+      change max |(0 + x 0) - (5 / 8 + x 2) * Real.cos (a₀ + x 3)|
+            |(0 + x 1) - (5 / 8 + x 2) * Real.sin (a₀ + x 3)| - 1 / 2 - (JR.mulVec x) 2 = _
+      rw [abs_of_neg hpx, max_eq_left hdom, hcos_shift0]
+      simp [JR, bm10c_JQ, Matrix.mulVec, dotProduct, Fin.sum_univ_four]; ring
+    · -- North facet: `y_coord > |x_coord|`
+      have hpy : (0 : ℝ) < (0 + x 1) - (5 / 8 + x 2) * Real.sin (a₀ + x 3 - α) := by
+        rw [hsin_shift1]; nlinarith
+      have hdom : |(0 + x 0) - (5 / 8 + x 2) * Real.cos (a₀ + x 3 - α)| ≤
+          (0 + x 1) - (5 / 8 + x 2) * Real.sin (a₀ + x 3 - α) := by
+        rw [abs_le, hcos_shift1, hsin_shift1]; constructor <;> nlinarith
+      change max |(0 + x 0) - (5 / 8 + x 2) * Real.cos (a₀ + x 3 - α)|
+            |(0 + x 1) - (5 / 8 + x 2) * Real.sin (a₀ + x 3 - α)| - 1 / 2 - (JR.mulVec x) 3 = _
+      rw [abs_of_pos hpy, max_eq_right hdom, hsin_shift1]
+      simp [JR, bm10c_JQ, Matrix.mulVec, dotProduct, Fin.sum_univ_four]; ring
+  -- Remainder Lipschitz bound `lam = 1/10` on `‖x‖ ≤ 1/50`
+  have hLip_u : ∀ x₁ x₂ : Vec 4, ‖x₁‖ ≤ (1 / 50 : ℝ) → ‖x₂‖ ≤ (1 / 50 : ℝ) →
+      ‖(evalSDFOnRect α linfNorm (q₀ + x₁) - evalSDFOnRect α linfNorm q₀ - L x₁) -
+       (evalSDFOnRect α linfNorm (q₀ + x₂) - evalSDFOnRect α linfNorm q₀ - L x₂)‖ ≤
+        (1 / 10 : ℝ) * ‖x₁ - x₂‖ := fun x₁ x₂ hx₁ hx₂ => by
+    rw [hrem_u x₁ hx₁, hrem_u x₂ hx₂]
+    exact bm10c_trig_lip x₁ x₂ hx₁ hx₂
+  -- Directly invoke `sdf_inverted_picket_perturbed` on `u = linfNorm`, `u_tilde = linfNorm + δu`!
+  have hδ0' : ‖evalSDFOnRect α (fun p => linfNorm p + δu p) q₀ - evalSDFOnRect α linfNorm q₀‖ ≤
+      (3 / 800 : ℝ) := by
+    have heq : evalSDFOnRect α (fun p => linfNorm p + δu p) q₀ - evalSDFOnRect α linfNorm q₀ =
+        evalSDFOnRect α δu q₀ := by
+      ext k; simp [evalSDFOnRect]
+    rw [heq]; exact hδ0
+  have hδLip' : ∀ x₁ x₂ : Vec 4, ‖x₁‖ ≤ (1 / 50 : ℝ) → ‖x₂‖ ≤ (1 / 50 : ℝ) →
+      ‖(evalSDFOnRect α (fun p => linfNorm p + δu p) (q₀ + x₁) - evalSDFOnRect α linfNorm (q₀ + x₁)) -
+       (evalSDFOnRect α (fun p => linfNorm p + δu p) (q₀ + x₂) - evalSDFOnRect α linfNorm (q₀ + x₂))‖ ≤
+        (1 / 20 : ℝ) * ‖x₁ - x₂‖ := by
+    intro x₁ x₂ hx₁ hx₂
+    have heq : (evalSDFOnRect α (fun p => linfNorm p + δu p) (q₀ + x₁) - evalSDFOnRect α linfNorm (q₀ + x₁)) -
+        (evalSDFOnRect α (fun p => linfNorm p + δu p) (q₀ + x₂) - evalSDFOnRect α linfNorm (q₀ + x₂)) =
+        evalSDFOnRect α δu (q₀ + x₁) - evalSDFOnRect α δu (q₀ + x₂) := by
+      ext k; simp [evalSDFOnRect]
+    rw [heq]; exact hδLip x₁ x₂ hx₁ hx₂
+  have htarget : 2 * (8 / 3 : ℝ) * (‖(fun _ : Fin 4 => (1 / 2 : ℝ)) - evalSDFOnRect α linfNorm q₀‖ +
+      (3 / 800 : ℝ)) ≤ (1 / 50 : ℝ) := by
+    rw [heval0, sub_self, norm_zero]; norm_num
+  have hq0_2 : (1 / 50 : ℝ) < q₀ 2 := by simp [q₀]; norm_num
+  obtain ⟨q, hq_norm, hq2, hchuck, hinj, hhit, huniq⟩ :=
+    sdf_inverted_picket_perturbed α (1 / 2) linfNorm (fun p => linfNorm p + δu p) q₀ L
+      (C₀ := 8 / 3) (r₀ := 1 / 50) (lam := 1 / 10) (lam_δ := 1 / 20) (η₀ := 3 / 800)
+      (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+      hq0_2 hL_norm hLip_u hδ0' hδLip' (by norm_num) htarget
+  exact ⟨q, hq_norm, hq2, hchuck, hinj ⟨hα_pos, hα_lt_pi⟩, hhit, huniq⟩
 
 end GraspCert

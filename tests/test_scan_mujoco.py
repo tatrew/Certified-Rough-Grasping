@@ -165,8 +165,67 @@ def test_plan_depth25d_realsense(tmp_path: Path) -> None:
     assert plan.valid, plan.message
     assert plan.result is not None and plan.result.valid
     assert plan.q1_lower is not None and plan.q1_lower > 0.0
+    assert plan.diagnostics["n_s_alpha_proposals"] > 0
+    assert abs(float(plan.diagnostics["s_alpha_score"])) > 0.0
+    assert plan.min_tip_clearance_m > 0.0
     img = save_scan_plot(ds, plan, tmp_path / "depth_plot.png")
     assert img.exists() and img.stat().st_size > 1000
+
+
+def test_scan_io_regressions(tmp_path: Path) -> None:
+    """Verify coherent concave normal preservation, ortho height preset='none', trailing-byte STL, and .npy cloud detection."""
+    # 1. File-supplied normals on a grooved/concave shape must preserve local groove normals (no per-point flipping)
+    pts = np.array(
+        [
+            [1.0, 0.0, 0.0],
+            [-1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, -1.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [0.0, 0.0, -1.0],
+            # Concave groove wall near (+0.5, 0, 0) whose outward normal points toward -x (toward centroid!)
+            [0.5, 0.1, 0.0],
+        ],
+        dtype=np.float64,
+    )
+    outward_normals = np.array(
+        [
+            [1.0, 0.0, 0.0],
+            [-1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, -1.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [0.0, 0.0, -1.0],
+            [-1.0, 0.0, 0.0],  # groove wall faces centroid outward -> inward must be (+1, 0, 0)!
+        ],
+        dtype=np.float64,
+    )
+    ply = write_ply_ascii(tmp_path / "grooved.ply", pts * 0.05, normals=outward_normals)
+    cloud = load_scan_cloud(ply, unit="m")
+    # Global flip of outward -> inward preserves the groove normal as (+1, 0, 0)
+    assert np.allclose(cloud.normals[-1], [1.0, 0.0, 0.0], atol=1e-9)
+
+    # 2. Orthographic height map with preset="none" and pixel_size_mm must NOT invert height upside down
+    h_mm = np.full((48, 48), 10.0, dtype=np.float64)
+    h_mm[14:34, 14:34] = 35.0  # raised +25 mm plateau
+    npy_h = tmp_path / "ortho_height.npy"
+    np.save(npy_h, h_mm)
+    assert is_depth_file(npy_h)
+    ds = load_depth_scan(npy_h, preset="none", pixel_size_mm=1.0)
+    assert not ds.inverted_from_depth
+    assert float(ds.height_map[24, 24]) > float(ds.height_map[2, 2]) + 0.020
+
+    # 3. Small (10, 3) .npy point cloud must NOT be misclassified as a 2D depth raster
+    small_cloud = tmp_path / "small_cloud.npy"
+    np.save(small_cloud, np.ones((10, 3), dtype=np.float64))
+    assert not is_depth_file(small_cloud)
+
+    # 4. Binary STL with trailing padding bytes must still load cleanly as binary STL
+    c_pts, c_faces = _cube_surface_mesh(n=4)
+    stl_pad = write_stl_binary(tmp_path / "padded.stl", c_pts * 50.0, c_faces)
+    stl_pad.write_bytes(stl_pad.read_bytes() + b"\x00\x00\x00\x00")
+    cloud_stl = load_scan_cloud(stl_pad, unit="auto")
+    assert cloud_stl.n_points == len(c_pts)
 
 
 @pytest.mark.skipif(not _has_lean(), reason="Lean 4 (`lake`) not installed")
@@ -197,6 +256,7 @@ def test_mujoco_dynamic_verification(tmp_path: Path) -> None:
     assert p_meso.valid, p_meso.message
     res_meso = run_mujoco_grasp_test(stone, p_meso, export_xml=tmp_path / "stone.xml")
     assert res_meso.passed, f"MuJoCo meso3d failed: {res_meso}"
+    assert res_meso.settled_active_fingers == 4
     assert res_meso.wrenches_held == 12
     assert res_meso.max_friction_ratio <= p_meso.mu_min + 0.03
 
@@ -207,9 +267,13 @@ def test_mujoco_dynamic_verification(tmp_path: Path) -> None:
     assert res_cage.passed, f"MuJoCo cage3d failed: {res_cage}"
     assert res_cage.wrenches_held == 12
     assert res_cage.max_friction_ratio <= 1e-4  # exact condim=1 frictionless
+    # Displacement limit must match the certified tetrahedral escape radius D_cert / sqrt(3)
+    expected_esc_mm = float(p_cage.diagnostics["escape_radius_m"]) * 1000.0
+    assert abs(res_cage.disp_limit_mm - expected_esc_mm) < 0.02
 
-    # CLI end-to-end JSON + plot smoke test
+    # CLI end-to-end JSON + plot + verify round-trip smoke test
     ply = make_rough_stone_block(tmp_path / "cli_stone.ply")
+    report_json = tmp_path / "report.json"
     rc = cli_main(
         [
             "scan",
@@ -218,11 +282,14 @@ def test_mujoco_dynamic_verification(tmp_path: Path) -> None:
             "meso3d",
             "--mujoco",
             "--json-out",
-            str(tmp_path / "report.json"),
+            str(report_json),
             "--plot",
             str(tmp_path / "report.png"),
         ]
     )
     assert rc == 0
-    assert (tmp_path / "report.json").exists()
+    assert report_json.exists()
     assert (tmp_path / "report.png").exists()
+    # `rough_grasp verify` must directly verify a ScanGraspPlan JSON report!
+    assert cli_main(["verify", str(report_json)]) == 0
+

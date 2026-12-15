@@ -38,12 +38,17 @@ from .core import (
     CertificateResult,
     MatQ,
     RatLike,
+    _is_square_q,
+    _is_vecs_q,
+    _valid_ray_indices,
     aug_wrench_mat_q,
     cone_ray_2d_q,
     cone_ray_3d_q,
     mat_mul_q,
     row_sum_inf_norm_q,
     to_fraction,
+    to_fraction_ceil,
+    to_fraction_floor,
     wrench_2d_q,
     wrench_3d_q,
 )
@@ -59,6 +64,8 @@ def to_mat_q(M: Sequence[Sequence[RatLike]]) -> MatQ:
 
 def _is_identity_q(M: MatQ) -> bool:
     n = len(M)
+    if n == 0 or any(len(row) != n for row in M):
+        return False
     for i in range(n):
         for j in range(n):
             if M[i][j] != (F(1) if i == j else F(0)):
@@ -128,6 +135,21 @@ def verify_componentwise_icr(
     m = len(wq)
     d = m - 1
     C0q, thq, dbq, lq = to_fraction(C0), to_fraction(theta), to_fraction(delta_b), to_fraction(lam_eff)
+    shape_ok = (
+        m >= 2
+        and all(len(col) == d for col in wq)
+        and _is_square_q(Bq, m)
+        and len(dq) == d
+        and all(len(row) == m for row in dq)
+    )
+    if not shape_ok:
+        return CertificateResult(
+            kind="componentwise_icr",
+            valid=False,
+            q1_lower=None,
+            epsilon=thq,
+            checks={"shape_valid": False},
+        )
     A0 = aug_wrench_mat_q(wq)
 
     checks: Dict[str, bool] = {
@@ -180,12 +202,20 @@ def verify_flat_rough_icr_2d(
     delta_n_hi: RatLike,
 ) -> CertificateResult:
     """Exact ``Q`` mirror of ``verifyFlatRoughICR2D`` (flat ``R0=inf`` + componentwise Neumann)."""
-    pq = [(to_fraction(p[0]), to_fraction(p[1])) for p in p0]
-    nq = [(to_fraction(n[0]), to_fraction(n[1])) for n in n0]
     Rq = to_fraction(R)
     rt, et = to_fraction(R_tip), to_fraction(eta)
     dp, dn = to_fraction(delta_p), to_fraction(delta_n_hi)
     eps = max(dn, Rq * dn + dp)
+    if not (_is_vecs_q(p0, 4, 2) and _is_vecs_q(n0, 4, 2) and _is_square_q(B0, 4)):
+        return CertificateResult(
+            kind="flat_rough_icr_2d",
+            valid=False,
+            q1_lower=None,
+            epsilon=eps,
+            checks={"shape_valid": False},
+        )
+    pq = [(to_fraction(p[0]), to_fraction(p[1])) for p in p0]
+    nq = [(to_fraction(n[0]), to_fraction(n[1])) for n in n0]
     wq = [wrench_2d_q(pq[j], nq[j]) for j in range(4)]
     delta_mat = [[eps for _ in range(4)] for _ in range(3)]
     sub = verify_componentwise_icr(wq, B0, delta_mat, C0, theta, delta_b, lam_eff)
@@ -228,17 +258,31 @@ def verify_meso_rough_coulomb_2d(
     delta_p: RatLike,
 ) -> CertificateResult:
     """Exact ``Q`` mirror of ``verifyMesoRoughCoulombICR2D`` (Theorem 6.4a)."""
+    C0q, thq, dbq, lq = to_fraction(C0), to_fraction(theta), to_fraction(delta_b), to_fraction(lam_eff)
+    muq, mueq = to_fraction(mu_min), to_fraction(mu_eff)
+    rt, et, saq, dp = to_fraction(R_tip), to_fraction(eta), to_fraction(s_alpha), to_fraction(delta_p)
+    dtau = (F(1) + mueq) * dp
+    if not (
+        _is_vecs_q(p0, None, 2)
+        and _is_vecs_q(n0, len(p0), 2)
+        and _valid_ray_indices(idx, 4, len(p0))
+        and len(s) == 4
+        and _is_square_q(B0, 4)
+    ):
+        return CertificateResult(
+            kind="meso_rough_coulomb_icr_2d",
+            valid=False,
+            q1_lower=None,
+            epsilon=dtau,
+            checks={"shape_valid": False},
+        )
     pq = [(to_fraction(p[0]), to_fraction(p[1])) for p in p0]
     nq = [(to_fraction(n[0]), to_fraction(n[1])) for n in n0]
     sq = [to_fraction(v) for v in s]
     Bq = to_mat_q(B0)
-    C0q, thq, dbq, lq = to_fraction(C0), to_fraction(theta), to_fraction(delta_b), to_fraction(lam_eff)
-    muq, mueq = to_fraction(mu_min), to_fraction(mu_eff)
-    rt, et, saq, dp = to_fraction(R_tip), to_fraction(eta), to_fraction(s_alpha), to_fraction(delta_p)
 
     c_a = F(1) - 2 * et / rt if rt > 0 else F(0)
     wq = [wrench_2d_q(pq[idx[j]], cone_ray_2d_q(nq[idx[j]], sq[j], mueq)) for j in range(4)]
-    dtau = (F(1) + mueq) * dp
     delta_mat = [[F(0)] * 4, [F(0)] * 4, [dtau] * 4]
     sub = verify_componentwise_icr(wq, Bq, delta_mat, C0q, thq, dbq, lq)
     checks: Dict[str, bool] = {
@@ -283,17 +327,31 @@ def verify_meso_rough_coulomb_3d(
     delta_p: RatLike,
 ) -> CertificateResult:
     """Exact ``Q`` mirror of ``verifyMesoRoughCoulombICR3D`` (Theorem 6.4b)."""
+    C0q, thq, dbq, lq = to_fraction(C0), to_fraction(theta), to_fraction(delta_b), to_fraction(lam_eff)
+    muq, mueq = to_fraction(mu_min), to_fraction(mu_eff)
+    rt, et, saq, dp = to_fraction(R_tip), to_fraction(eta), to_fraction(s_alpha), to_fraction(delta_p)
+    dtau = (F(1) + mueq) * dp
+    if not (
+        _is_vecs_q(p0, None, 3)
+        and _is_vecs_q(n0, len(p0), 3)
+        and _valid_ray_indices(idx, 7, len(p0))
+        and _is_vecs_q(t, 7, 3)
+        and _is_square_q(B0, 7)
+    ):
+        return CertificateResult(
+            kind="meso_rough_coulomb_icr_3d",
+            valid=False,
+            q1_lower=None,
+            epsilon=dtau,
+            checks={"shape_valid": False},
+        )
     pq = [[to_fraction(c) for c in p] for p in p0]
     nq = [[to_fraction(c) for c in n] for n in n0]
     tq = [[to_fraction(c) for c in tv] for tv in t]
     Bq = to_mat_q(B0)
-    C0q, thq, dbq, lq = to_fraction(C0), to_fraction(theta), to_fraction(delta_b), to_fraction(lam_eff)
-    muq, mueq = to_fraction(mu_min), to_fraction(mu_eff)
-    rt, et, saq, dp = to_fraction(R_tip), to_fraction(eta), to_fraction(s_alpha), to_fraction(delta_p)
 
     c_a = F(1) - 2 * et / rt if rt > 0 else F(0)
     wq = [wrench_3d_q(pq[idx[j]], cone_ray_3d_q(nq[idx[j]], tq[j], mueq)) for j in range(7)]
-    dtau = (F(1) + mueq) * dp
     delta_mat = [[F(0)] * 7 for _ in range(3)] + [[dtau] * 7 for _ in range(3)]
     sub = verify_componentwise_icr(wq, Bq, delta_mat, C0q, thq, dbq, lq)
     checks: Dict[str, bool] = {
@@ -324,11 +382,18 @@ def vgroove_effective_mu(n1: np.ndarray, n2: np.ndarray) -> Tuple[np.ndarray, fl
     """Return ``(n_mid, mu_geom = sqrt((1 - c)/(1 + c)))`` for 2-point frictionless valley seating."""
     u1 = np.asarray(n1, dtype=float)
     u2 = np.asarray(n2, dtype=float)
-    u1 /= np.linalg.norm(u1)
-    u2 /= np.linalg.norm(u2)
-    c = float(np.clip(np.dot(u1, u2), -1.0 + 1e-15, 1.0))
+    nrm1 = float(np.linalg.norm(u1))
+    nrm2 = float(np.linalg.norm(u2))
+    if nrm1 <= 1e-12 or nrm2 <= 1e-12:
+        raise ValueError("vgroove_effective_mu requires non-zero normal vectors")
+    u1 = u1 / nrm1
+    u2 = u2 / nrm2
     m = u1 + u2
-    n_mid = m / np.linalg.norm(m)
+    m_norm = float(np.linalg.norm(m))
+    if m_norm <= 1e-12:
+        raise ValueError("vgroove_effective_mu is undefined for antipodal normals (u1 + u2 == 0)")
+    c = float(np.clip(np.dot(u1, u2), -1.0 + 1e-15, 1.0))
+    n_mid = m / m_norm
     mu_geom = math.sqrt(max(0.0, (1.0 - c) / (1.0 + c)))
     return n_mid, mu_geom
 
@@ -646,12 +711,12 @@ def solve_rect_sdf_chuck(
             step = np.linalg.solve(J, -val)
         except np.linalg.LinAlgError:
             step, *_ = np.linalg.lstsq(J, -val, rcond=1e-9)
-        # Backtracking line search keeping R > 0.05
+        # Backtracking line search keeping R > 1e-4 (supports sub-decimeter / millimeter parts)
         lam_ls = 1.0
         accepted = False
         while lam_ls >= 1e-4:
             q_try = q + lam_ls * step
-            if q_try[2] > 0.05:
+            if q_try[2] > 1e-4:
                 r_try = float(np.max(np.abs(eval_psi(q_try) - y_tgt)))
                 if r_try < res:
                     q = q_try
@@ -734,9 +799,10 @@ def synthesize_coarse_to_fine_2d(
 
     1. Places candidates directly on the large-amplitude macroscopic contour ``r_macro(theta)``
        (e.g., ``a_1 = 0.30`` — far outside small-perturbation around a circle!).
-    2. Measures the uniform Hausdorff tail residual ``eta_micro = sup |r_full - r_macro|``
-       (padded by 10% safety factor).
-    3. Absorbs micro-roughness normal tilt via exact rational **Cone-Shrinking**
+    2. Measures both the uniform radial Hausdorff tail ``sup |r_full - r_macro|`` and the
+       local flat tangent-plane slab excursion on the selected contact footprints (padded by
+       a conservative safety factor).
+    3. Absorbs roughness normal tilt via exact rational **Cone-Shrinking**
        ``mu_min -> mu_eff_q`` and synthesizes an exact ``Q`` 4-finger/Coulomb certificate
        on ``Omega_macro`` via ``synthesize_coulomb_2d`` (or ``synthesize_form_closure_2d``).
     4. Certifies the full macro+micro grasp via ``verify_meso_rough_coulomb_2d``.
@@ -744,17 +810,11 @@ def synthesize_coarse_to_fine_2d(
     th_dense = np.linspace(0.0, 2.0 * math.pi, n_residual_samples, endpoint=False)
     rm_d = np.asarray(r_macro(th_dense), dtype=float)
     rf_d = np.asarray(r_full(th_dense), dtype=float)
+    full_pts = np.column_stack([rf_d * np.cos(th_dense), rf_d * np.sin(th_dense)])
     macro_amp = float(0.5 * (np.max(rm_d) - np.min(rm_d)))
     micro_eta = float(np.max(np.abs(rf_d - rm_d))) * 1.1 + 1e-9
 
-    eta_q = F(math.ceil(micro_eta * 10**7), 10**7)
     rt_q = to_fraction(R_tip)
-    c_a, s_a, mu_eff_exact = effective_mu_q(mu_min, rt_q, eta_q, denom_scale=10**5)
-    # Round mu_eff downward to a compact rational for crisp Q certificates
-    mu_eff_q = F(math.floor(float(mu_eff_exact) * 20), 20)
-    if mu_eff_q <= 0:
-        mu_eff_q = F(math.floor(float(mu_eff_exact) * 1000), 1000)
-
     th_c = np.linspace(0.0, 2.0 * math.pi, n_candidates, endpoint=False) + 0.13
     rv = np.asarray(r_macro(th_c), dtype=float)
     drv = np.asarray(dr_macro(th_c), dtype=float)
@@ -767,40 +827,100 @@ def synthesize_coarse_to_fine_2d(
         ]
     )
 
-    macro_cert = None
-    for md in (max_den, max_den * 4, max_den * 16):
-        try:
-            macro_cert = synthesize_coulomb_2d(pts, nms, mu_min=mu_eff_q, max_den=md)
-            break
-        except RuntimeError:
-            continue
-    if macro_cert is None:
-        macro_cert = synthesize_form_closure_2d(pts, nms, max_den=max_den * 4)
+    def _measure_local_slab(cert: SynthesizedCertificate, eta_seed: float) -> float:
+        p_arr = np.array([[float(c) for c in p] for p in cert.p0_q], dtype=float)
+        n_arr = np.array([[float(c) for c in n] for n in cert.n0_q], dtype=float)
+        worst = eta_seed
+        for k in range(len(p_arr)):
+            n_in = n_arr[k]
+            n_out = -n_in
+            t_vec = np.array([-n_in[1], n_in[0]], dtype=float)
+            diff = full_pts - p_arr[k][None, :]
+            h_proj = diff @ n_out
+            t_proj = diff @ t_vec
+            r_foot = max(0.015, 1.05 * math.sqrt(max(0.0, 4.0 * worst * R_tip)))
+            mask = (h_proj > -0.45 * R_tip) & (np.abs(t_proj) <= r_foot)
+            if np.any(mask):
+                worst = max(worst, float(np.max(np.abs(h_proj[mask]))) * 1.05)
+        return worst
 
-    assert macro_cert.ray_idx is not None and macro_cert.ray_s_q is not None
+    eta_work = micro_eta
+    macro_cert: SynthesizedCertificate | None = None
+    eta_q = to_fraction_ceil(eta_work, denom=10**7)
+    s_a = F(0)
+    mu_eff_q = F(0)
+
+    for _ in range(3):
+        eta_q = to_fraction_ceil(eta_work, denom=10**7)
+        _, s_a, mu_eff_exact = effective_mu_q(mu_min, rt_q, eta_q, denom_scale=10**5)
+        mu_eff_q = to_fraction_floor(mu_eff_exact, denom=20)
+        if mu_eff_q <= 0:
+            mu_eff_q = to_fraction_floor(mu_eff_exact, denom=1000)
+        if mu_eff_q <= 0:
+            mu_eff_q = mu_eff_exact
+
+        cand_cert = None
+        for md in (max_den, max_den * 4, max_den * 16):
+            try:
+                cand_cert = synthesize_coulomb_2d(pts, nms, mu_min=mu_eff_q, max_den=md)
+                break
+            except RuntimeError:
+                continue
+        if cand_cert is None:
+            cand_cert = synthesize_form_closure_2d(pts, nms, max_den=max_den * 4)
+
+        macro_cert = cand_cert
+        slab_eta = _measure_local_slab(macro_cert, micro_eta)
+        if slab_eta <= float(eta_q) + 1e-12:
+            eta_work = max(eta_work, slab_eta)
+            break
+        # Re-check whether the tighter local slab still satisfies the current mu_eff_q
+        eta_slab_q = to_fraction_ceil(slab_eta, denom=10**7)
+        try:
+            _, s_a_slab, mu_eff_slab = effective_mu_q(mu_min, rt_q, eta_slab_q, denom_scale=10**5)
+        except ValueError:
+            # Keep the radial micro_eta decomposition when macro curvature dominates the tangent plane
+            break
+        if mu_eff_q <= mu_eff_slab:
+            eta_work = slab_eta
+            eta_q = eta_slab_q
+            s_a = s_a_slab
+            break
+        eta_work = slab_eta
+
+    assert macro_cert is not None
+    ray_idx = macro_cert.ray_idx if macro_cert.ray_idx is not None else tuple(range(len(macro_cert.p0_q)))
+    ray_s_q = macro_cert.ray_s_q if macro_cert.ray_s_q is not None else [F(0)] * len(ray_idx)
     Bq = macro_cert.B0_q
     C0q = row_sum_inf_norm_q(Bq)
-    bary_sum = sum(abs(Bq[j][3]) for j in range(4))
+    bary_sum = sum((abs(Bq[j][3]) for j in range(4)), F(0))
     max_torq = max(abs(Bq[r][2]) for r in range(4))
     lam_min = min(Bq[r][3] for r in range(4))
-    # Choose safe delta_p so theta <= 1/4 and delta_b <= lam_min / 3
-    dp_float = min(
-        0.25 / (4.0 * float(max_torq) * float(1 + mu_eff_q) + 1e-12),
-        (float(lam_min) * 0.25) / (float(max_torq) * float(bary_sum) * float(1 + mu_eff_q) + 1e-12),
-    )
-    dp_q = F(max(1, math.floor(dp_float * 10000)), 10000)
+    if lam_min <= 0:
+        raise RuntimeError("Coarse-to-fine macro certificate has non-positive barycentric margin")
+
+    # Exact rational delta_p guaranteeing theta <= 1/4 < 1 and delta_b <= lam_min / 4
+    if max_torq <= 0:
+        dp_q = F(1, 10)
+    else:
+        dp_theta = F(1, 4) / (4 * max_torq * (F(1) + mu_eff_q))
+        dp_bary = (lam_min * F(1, 4)) / (max_torq * bary_sum * (F(1) + mu_eff_q))
+        dp_raw = min(dp_theta, dp_bary)
+        dp_floor = to_fraction_floor(dp_raw, denom=10000)
+        dp_q = dp_floor if dp_floor > 0 else dp_raw * F(9, 10)
+
     dtau = (F(1) + mu_eff_q) * dp_q
     th_q = max_torq * 4 * dtau
     db_q = max_torq * dtau * bary_sum
-    lam_eff_q = lam_min - db_q / (F(1) - th_q)
-    # Slight downward rounding for rational headroom
-    lam_eff_q = F(math.floor(float(lam_eff_q) * 10000), 10000)
+    lam_raw = lam_min - db_q / (F(1) - th_q)
+    lam_floor = to_fraction_floor(lam_raw, denom=10000)
+    lam_eff_q = lam_floor if lam_floor > 0 else lam_raw * F(98, 100)
 
     meso_cert = verify_meso_rough_coulomb_2d(
         macro_cert.p0_q,
         macro_cert.n0_q,
-        macro_cert.ray_idx,
-        macro_cert.ray_s_q,
+        ray_idx,
+        ray_s_q,
         Bq,
         C0q,
         th_q,
@@ -863,14 +983,25 @@ def _gaussian_blur_2d(arr: np.ndarray, sigma: float) -> np.ndarray:
 
 
 def double_angle_structure_tensor(
-    height_map: np.ndarray, sigma_int: float = 2.0
+    height_map: np.ndarray,
+    sigma_int: float = 2.0,
+    dx: float = 1.0,
+    dy: float = 1.0,
+    energy_rel: float = 0.0,
+    min_coherency: float = 0.0,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Compute headless double-angle director ``w = e^{2i theta}`` via structure tensor.
 
     Invariant to arbitrary strictly monotone nonlinear sensor warp ``h -> Phi(h)``
-    (including sign-reversing maps ``Phi' < 0``!). Returns ``(theta, w_complex, coherence)``.
+    (including sign-reversing maps ``Phi' < 0``!). Supports signed world grid spacing
+    ``(dx, dy)`` (e.g. ``dy < 0`` for image-row top-down depth rasters) and optional
+    energy/coherency gating (``energy_rel``, ``min_coherency``) to zero flat-tabletop noise.
+    Returns ``(theta, w_complex, coherence)``.
     """
-    gy, gx = np.gradient(np.asarray(height_map, dtype=float))
+    hm = np.asarray(height_map, dtype=float)
+    if abs(dx) <= 1e-15 or abs(dy) <= 1e-15:
+        raise ValueError("Grid spacing dx and dy must be non-zero")
+    gy, gx = np.gradient(hm, float(dy), float(dx))
     jxx = _gaussian_blur_2d(gx * gx, sigma_int)
     jyy = _gaussian_blur_2d(gy * gy, sigma_int)
     jxy = _gaussian_blur_2d(gx * gy, sigma_int)
@@ -881,23 +1012,36 @@ def double_angle_structure_tensor(
     tr = jxx + jyy + 1e-15
     coherence = mag / tr
     w = (re + 1j * im) / np.maximum(mag, 1e-15)
+    if energy_rel > 0.0 or min_coherency > 0.0:
+        tr_max = float(np.max(tr))
+        valid_dir = (tr >= float(energy_rel) * tr_max) & (coherence >= float(min_coherency))
+        w = np.where(valid_dir, w, 0.0 + 0.0j)
     theta = 0.5 * np.arctan2(im, re)
     return theta, w, coherence
 
 
 def _bilinear_sample(arr: np.ndarray, xs: np.ndarray, ys: np.ndarray) -> np.ndarray:
-    h, w = arr.shape
-    x = np.clip(xs, 0.0, w - 1.0001)
-    y = np.clip(ys, 0.0, h - 1.0001)
-    x0 = np.floor(x).astype(int)
-    y0 = np.floor(y).astype(int)
+    a = np.asarray(arr, dtype=float)
+    if a.ndim != 2 or a.shape[0] < 1 or a.shape[1] < 1:
+        raise ValueError(f"_bilinear_sample requires a non-empty 2D array, got shape {a.shape}")
+    h, w = a.shape
+    x_raw = np.asarray(xs, dtype=float)
+    y_raw = np.asarray(ys, dtype=float)
+    if h == 1 or w == 1:
+        xi = np.clip(np.nan_to_num(np.round(x_raw), nan=0.0).astype(int), 0, w - 1)
+        yi = np.clip(np.nan_to_num(np.round(y_raw), nan=0.0).astype(int), 0, h - 1)
+        return a[yi, xi]
+    x = np.clip(np.nan_to_num(x_raw, nan=0.0), 0.0, w - 1.0)
+    y = np.clip(np.nan_to_num(y_raw, nan=0.0), 0.0, h - 1.0)
+    x0 = np.minimum(np.floor(x).astype(int), w - 2)
+    y0 = np.minimum(np.floor(y).astype(int), h - 2)
     dx = x - x0
     dy = y - y0
     return (
-        (1 - dx) * (1 - dy) * arr[y0, x0]
-        + dx * (1 - dy) * arr[y0, x0 + 1]
-        + (1 - dx) * dy * arr[y0 + 1, x0]
-        + dx * dy * arr[y0 + 1, x0 + 1]
+        (1.0 - dx) * (1.0 - dy) * a[y0, x0]
+        + dx * (1.0 - dy) * a[y0, x0 + 1]
+        + (1.0 - dx) * dy * a[y0 + 1, x0]
+        + dx * dy * a[y0 + 1, x0 + 1]
     )
 
 
@@ -907,33 +1051,105 @@ def rigidity_map_25d(
     alpha: float = 0.5 * math.pi,
     orient: float = 0.0,
     sigma_int: float = 2.0,
+    dx: float = 1.0,
+    dy: float = 1.0,
+    energy_rel: float = 0.0,
+    min_coherency: float = 0.0,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """Compute signed finite-radius ``S_alpha`` map on a noisy 2.5D height/depth scan.
 
+    Accounts for signed grid spacing ``(dx, dy)`` (preserving world-frame orientation when
+    ``dy < 0``) and optional energy/coherency stencil gating (suppressing flat background
+    noise before evaluating ``P_tilde_alpha``).
     Returns ``(S_alpha_map, theta_map)`` where ``S_alpha = P_tilde_alpha / (16 * R^2 * sin^2 alpha)``.
     """
-    theta, _, _ = double_angle_structure_tensor(height_map, sigma_int=sigma_int)
+    theta, w_dir, _ = double_angle_structure_tensor(
+        height_map,
+        sigma_int=sigma_int,
+        dx=dx,
+        dy=dy,
+        energy_rel=energy_rel,
+        min_coherency=min_coherency,
+    )
     H, W = theta.shape
     yy, xx = np.meshgrid(np.arange(H, dtype=float), np.arange(W, dtype=float), indexing="ij")
     ang = np.array([orient, orient - alpha, orient + math.pi, orient - alpha + math.pi])
+    gating = (energy_rel > 0.0) or (min_coherency > 0.0)
     # Interpolate via double-angle (cos 2th, sin 2th) to avoid branch-cut jumps at +-pi/2
-    c2 = np.cos(2.0 * theta)
-    s2 = np.sin(2.0 * theta)
+    c2 = np.real(w_dir) if gating else np.cos(2.0 * theta)
+    s2 = np.imag(w_dir) if gating else np.sin(2.0 * theta)
+
+    r_world = radius_px * 0.5 * (abs(dx) + abs(dy))
+    rx_px = r_world / abs(dx)
+    ry_px = r_world / abs(dy)
     th4 = np.empty((H, W, 4), dtype=float)
+    stencil_valid = np.ones((H, W), dtype=bool)
     for k in range(4):
-        xk = xx + radius_px * math.cos(float(ang[k]))
-        yk = yy + radius_px * math.sin(float(ang[k]))
-        th4[..., k] = 0.5 * np.arctan2(_bilinear_sample(s2, xk, yk), _bilinear_sample(c2, xk, yk))
+        xk = xx + (r_world * math.cos(float(ang[k]))) / float(dx)
+        yk = yy + (r_world * math.sin(float(ang[k]))) / float(dy)
+        ck = _bilinear_sample(c2, xk, yk)
+        sk = _bilinear_sample(s2, xk, yk)
+        th4[..., k] = 0.5 * np.arctan2(sk, ck)
+        if gating:
+            stencil_valid &= np.hypot(ck, sk) > 0.2
     ptilde = walsh_hadamard_p_tilde(alpha, th4)
     denom = 16.0 * (radius_px**2) * max(math.sin(alpha) ** 2, 1e-6)
     s_map = ptilde / denom
-    # Mask border ring of width ceil(radius_px)
-    b = int(math.ceil(radius_px)) + 1
-    if 2 * b < min(H, W):
+    if gating:
+        s_map = np.where(stencil_valid, s_map, 0.0)
+    # Mask border ring so all 4 stencil vertices lie strictly inside the raster
+    bx = int(math.ceil(rx_px)) + 1
+    by = int(math.ceil(ry_px)) + 1
+    if 2 * bx < W and 2 * by < H:
         mask = np.zeros((H, W), dtype=bool)
-        mask[b:-b, b:-b] = True
+        mask[by:-by, bx:-bx] = True
         s_map = np.where(mask, s_map, 0.0)
+    else:
+        s_map = np.zeros((H, W), dtype=float)
     return s_map, theta
+
+
+def rotation_invariant_rigidity_map_25d(
+    height_map: np.ndarray,
+    radius_px: float = 10.0,
+    alpha: float = 0.5 * math.pi,
+    n_orient: int = 8,
+    sigma_int: float = 2.0,
+    dx: float = 1.0,
+    dy: float = 1.0,
+    energy_rel: float = 0.0,
+    min_coherency: float = 0.0,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Compute rotation-invariant ``max_orient |S_alpha|`` map, signed best ``S_alpha``, and best ``orient``."""
+    period = 0.5 * math.pi if abs(alpha - 0.5 * math.pi) < 1e-9 else math.pi
+    orients = np.linspace(0.0, period, max(1, int(n_orient)), endpoint=False)
+    best_abs: np.ndarray | None = None
+    best_signed: np.ndarray | None = None
+    best_ori: np.ndarray | None = None
+    for ori in orients:
+        s_map, _ = rigidity_map_25d(
+            height_map,
+            radius_px=radius_px,
+            alpha=alpha,
+            orient=float(ori),
+            sigma_int=sigma_int,
+            dx=dx,
+            dy=dy,
+            energy_rel=energy_rel,
+            min_coherency=min_coherency,
+        )
+        a_map = np.abs(s_map)
+        if best_abs is None:
+            best_abs = a_map
+            best_signed = s_map
+            best_ori = np.full_like(s_map, float(ori))
+        else:
+            better = a_map > best_abs
+            best_abs = np.where(better, a_map, best_abs)
+            best_signed = np.where(better, s_map, best_signed)
+            best_ori = np.where(better, float(ori), best_ori)
+    assert best_abs is not None and best_signed is not None and best_ori is not None
+    return best_abs, best_signed, best_ori
 
 
 def propose_grasps_25d(
@@ -946,15 +1162,28 @@ def propose_grasps_25d(
     sigma_int: float = 2.0,
     top_k: int = 5,
     min_sep_px: int = 6,
+    energy_rel: float = 0.0,
+    min_coherency: float = 0.0,
+    roi_mask: np.ndarray | None = None,
 ) -> List[Dict[str, Any]]:
     """Rank top-``k`` rectangular 4-finger grasp zones on a noisy 2.5D height scan by ``|S_alpha|``."""
-    s_map, _ = rigidity_map_25d(
-        height_map, radius_px=radius_px, alpha=alpha, orient=orient, sigma_int=sigma_int
-    )
     dx = float(xs_world[1] - xs_world[0])
     dy = float(ys_world[1] - ys_world[0])
+    s_map, _ = rigidity_map_25d(
+        height_map,
+        radius_px=radius_px,
+        alpha=alpha,
+        orient=orient,
+        sigma_int=sigma_int,
+        dx=dx,
+        dy=dy,
+        energy_rel=energy_rel,
+        min_coherency=min_coherency,
+    )
     gy, gx = np.gradient(_gaussian_blur_2d(height_map, sigma_int), dy, dx)
     score = np.abs(s_map).copy()
+    if roi_mask is not None:
+        score = np.where(np.asarray(roi_mask, dtype=bool), score, 0.0)
     proposals: List[Dict[str, Any]] = []
     H, W = score.shape
     for _ in range(top_k):

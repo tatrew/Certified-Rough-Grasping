@@ -168,7 +168,7 @@ noncomputable def matToCLM {N : ℕ} (A : Matrix (Fin N) (Fin N) ℝ) : Vec N �
     norm_mulVec_le_of_rowSum A
       (Finset.sum_nonneg (fun _ _ => Finset.sum_nonneg (fun _ _ => abs_nonneg _)))
       (fun i => Finset.single_le_sum (f := fun k => ∑ j : Fin N, |A k j|)
-        (fun k _ => Finset.sum_nonneg (fun _ _ => abs_nonneg _)) (Finset.mem_univ i)) x)
+        (fun _k _ => Finset.sum_nonneg (fun _ _ => abs_nonneg _)) (Finset.mem_univ i)) x)
 
 @[simp]
 lemma matToCLM_apply {N : ℕ} (A : Matrix (Fin N) (Fin N) ℝ) (x : Vec N) :
