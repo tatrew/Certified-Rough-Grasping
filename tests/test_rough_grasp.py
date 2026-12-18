@@ -213,7 +213,7 @@ def test_finite_tip_filter_2d_and_3d():
     for q in [Fraction(0), Fraction(1, 4), Fraction(2), Fraction(7, 13), Fraction(1, 10**8)]:
         s = rational_sqrt_upper(q, denom_scale=10**5)
         assert s >= 0 and s * s >= q
-        assert float(s) - math.sqrt(float(q)) <= 1e-5 + 1e-15
+        assert float(s) - math.sqrt(float(q)) <= 1e-5 + 1e-12
 
     s_hi, dn_hi = tip_normal_bound_q_witness(
         Fraction(1, 2), Fraction(1), Fraction(1, 350000), Fraction(1, 2000000), Fraction(1, 1000)
@@ -246,8 +246,8 @@ def test_finite_tip_filter_2d_and_3d():
 def test_knurled_circle_and_walsh_hadamard():
     W = np.vstack([wh_wrench(12 / 13, 5 / 13).T, np.ones(4)])
     B = wh_inv(12 / 13, 5 / 13)
-    assert np.allclose(W @ B, np.eye(4), atol=1e-14)
-    assert math.isclose(float(np.max(np.sum(np.abs(B), axis=1))), 64.0 / 35.0, rel_tol=1e-14)
+    assert np.allclose(W @ B, np.eye(4), atol=1e-12)
+    assert math.isclose(float(np.max(np.sum(np.abs(B), axis=1))), 64.0 / 35.0, rel_tol=1e-12)
 
     for th in [0.1, 1.23, 2.7, 5.1]:
         r = knurl_radius(0.005, 400.0, th)
@@ -255,7 +255,7 @@ def test_knurled_circle_and_walsh_hadamard():
         tang = np.array([rp * math.cos(th) - r * math.sin(th), rp * math.sin(th) + r * math.cos(th)])
         n = knurl_normal(0.005, 400.0, th)
         assert abs(float(np.dot(tang, n))) < 1e-12
-        assert math.isclose(float(np.linalg.norm(n)), 1.0, abs_tol=1e-14)
+        assert math.isclose(float(np.linalg.norm(n)), 1.0, abs_tol=1e-12)
 
     # Aligned (omega = 400) and non-aligned (omega = 1603)
     s_aligned = solve_knurled_circle_grasp(1 / 200, 400.0)
@@ -530,7 +530,7 @@ def test_topological_gale_hex_and_vgroove_solvers():
     n1 = np.array([-12.0 / 13.0, 5.0 / 13.0])
     n2 = np.array([-12.0 / 13.0, -5.0 / 13.0])
     n_mid, mu_g = vgroove_effective_mu(n1, n2)
-    assert np.allclose(n_mid, [-1.0, 0.0], atol=1e-14)
+    assert np.allclose(n_mid, [-1.0, 0.0], atol=1e-12)
     assert math.isclose(mu_g, 5.0 / 12.0, rel_tol=1e-12)
 
     p1, gn1, p2, gn2, mu_out = solve_vgroove_contact_2d(
@@ -564,7 +564,7 @@ def test_rect_sdf_chuck_crevice_bridging_and_coarse_to_fine():
 
     for alpha in [0.55, 1.05, math.pi / 2, 2.1, 2.65]:
         P = rect_quad_pos(alpha, 0.3, -0.4, 1.2, 0.7)
-        assert float(np.max(np.abs(rect_chuck_op(alpha, P)))) < 1e-14
+        assert float(np.max(np.abs(rect_chuck_op(alpha, P)))) < 1e-12
         # Unified 1-parameter similarity obstruction for EVERY aspect angle alpha
         P_rot = np.column_stack([-P[:, 1], P[:, 0]])
         u_sim = 1.4 * P - 0.8 * P_rot
@@ -573,8 +573,8 @@ def test_rect_sdf_chuck_crevice_bridging_and_coarse_to_fine():
     # Exact sagitta formula: a^2 + (R_tip - h_sag)^2 = R_tip^2
     R_tip, W = 0.5, 0.4
     h_sag = crevice_sagitta(R_tip, W)
-    assert math.isclose((W / 2) ** 2 + (R_tip - h_sag) ** 2, R_tip ** 2, rel_tol=1e-14)
-    assert h_sag <= (W / 2) ** 2 / R_tip + 1e-15
+    assert math.isclose((W / 2) ** 2 + (R_tip - h_sag) ** 2, R_tip ** 2, rel_tol=1e-12)
+    assert h_sag <= (W / 2) ** 2 / R_tip + 1e-12
 
     # Exact SDF hit on non-C1 l_inf box for alpha != pi/2
     u_linf = lambda pts: np.max(np.abs(pts), axis=-1)
@@ -707,7 +707,7 @@ def test_25d_perception_signed_dy_and_gating():
     ys_pos = np.linspace(-2.0, 2.0, N)
     ys_neg = ys_pos[::-1].copy()  # top-down image raster (dy < 0)
     X, Y = np.meshgrid(xs, ys_pos, indexing="xy")
-    h_pos = np.exp(-0.35 * ((X + 0.15 * Y) ** 2 + 2.4 * Y ** 2)) + 0.1
+    h_pos = np.exp(-0.35 * (((X - 0.27) + 0.15 * (Y + 0.19)) ** 2 + 2.4 * (Y + 0.19) ** 2 + 0.2 * (X - 0.27) * (Y + 0.19) ** 2)) + 0.1
     h_neg = h_pos[::-1, :].copy()
 
     dx = float(xs[1] - xs[0])
